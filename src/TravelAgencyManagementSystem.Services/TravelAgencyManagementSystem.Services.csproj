@@ -1,14 +1,23 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <ItemGroup>
-    <ProjectReference Include="..\TravelAgencyManagementSystem.Domain\TravelAgencyManagementSystem.Domain.csproj" />
-    <ProjectReference Include="..\TravelAgencyManagementSystem.Contracts\TravelAgencyManagementSystem.Contracts.csproj" />
-  </ItemGroup>
+	<ItemGroup>
+	  <None Include="Interfaces\ITripService.cs" />
+	</ItemGroup>
 
-  <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
-  </PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\TravelAgencyManagementSystem.Domain\TravelAgencyManagementSystem.Domain.csproj" />
+		<ProjectReference Include="..\TravelAgencyManagementSystem.Contracts\TravelAgencyManagementSystem.Contracts.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+	  <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
+	  <PackageReference Include="CriptHashes" Version="1.0.4" />
+	</ItemGroup>
+
+	<PropertyGroup>
+		<TargetFramework>net11.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+	</PropertyGroup>
 
 </Project>

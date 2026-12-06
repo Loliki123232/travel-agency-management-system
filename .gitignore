@@ -9,3 +9,9 @@ obj/
 *.tmp
 Thumbs.db
 desktop.ini
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+# Test results
+TestResults/

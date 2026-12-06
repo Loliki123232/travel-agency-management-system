@@ -1,0 +1,479 @@
+﻿
+using Moq;
+using TravelAgencyManagementSystem.Contracts.DTOs;
+using TravelAgencyManagementSystem.Domain.Entities;
+using TravelAgencyManagementSystem.Domain.Enums;
+using TravelAgencyManagementSystem.Services.Interfaces;
+using TravelAgencyManagementSystem.Services.Interfaces.Repositories;
+using TravelAgencyManagementSystem.Services.Services;
+
+namespace TravelAgencyManagementSystem.UnitTests.Services;
+
+public class TripServiceTests
+{
+    private readonly Mock<IClientRepository> _clientRepositoryMock = new();
+    private readonly Mock<ITransportRepository> _transportRepositoryMock = new();
+    private readonly Mock<IHotelRepository> _hotelRepositoryMock = new();
+    private readonly Mock<ITripRepository> _tripRepositoryMock = new();
+    private readonly Mock<IDistanceService> _distanceServiceMock = new();
+    private readonly Mock<ITransportPricingService> _transportPricingServiceMock = new();
+    private readonly Mock<IHotelPricingService> _hotelPricingServiceMock = new();
+
+    private readonly TripService _tripService;
+
+    private readonly Customer _customer;
+    private readonly Transport _transport;
+    private readonly Hotel _hotel;
+    private readonly HotelService _hotelService;
+
+    private readonly DateTime _departureDate =
+        new(2027, 1, 10, 9, 0, 0, DateTimeKind.Utc);
+
+    public TripServiceTests()
+    {
+        _customer = new Customer
+        {
+            Id = 7,
+            Email = "customer@example.com"
+        };
+
+        _transport = new Transport
+        {
+            Id = Guid.NewGuid(),
+            Type = TransportType.Bus,
+            DepartureCity = "Berlin",
+            ArrivalCity = "Prague",
+            DepartureDate = _departureDate,
+            ArrivalDate = _departureDate.AddHours(5),
+            PricePerKilometer = 4m
+        };
+
+        _hotelService = new HotelService
+        {
+            Id = Guid.NewGuid(),
+            Name = "Breakfast",
+            Price = 25m
+        };
+
+        _hotel = new Hotel
+        {
+            Id = Guid.NewGuid(),
+            Name = "Test Hotel",
+            BasePricePerNight = 100m,
+            Services = new List<HotelService>
+            {
+                _hotelService
+            }
+        };
+
+        _clientRepositoryMock
+            .Setup(repository => repository.GetByIdAsync(
+                _customer.Id,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(_customer);
+
+        _transportRepositoryMock
+            .Setup(repository => repository.GetByIdAsync(
+                _transport.Id,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(_transport);
+
+        _hotelRepositoryMock
+            .Setup(repository => repository.GetWithServicesAsync(
+                _hotel.Id,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(_hotel);
+
+        _distanceServiceMock
+            .Setup(service => service.GetDistanceKmAsync(
+                It.IsAny<CalculateDistanceRequest>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CalculateDistanceResult(
+                true,
+                120,
+                null));
+
+        _transportPricingServiceMock
+            .Setup(service => service.Calculate(
+                TransportType.Bus,
+                120))
+            .Returns(240m);
+
+        _hotelPricingServiceMock
+            .Setup(service => service.CalculateTotal(
+                _hotel,
+                2,
+                It.IsAny<IEnumerable<HotelService>>()))
+            .Returns(225m);
+
+        _tripRepositoryMock
+            .Setup(repository => repository.AddAsync(
+                It.IsAny<Trip>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        _tripService = new TripService(
+            _clientRepositoryMock.Object,
+            _transportRepositoryMock.Object,
+            _hotelRepositoryMock.Object,
+            _tripRepositoryMock.Object,
+            _distanceServiceMock.Object,
+            _transportPricingServiceMock.Object,
+            _hotelPricingServiceMock.Object);
+    }
+
+    private CreateTripRequest CreateValidRequest()
+    {
+        return new CreateTripRequest
+        {
+            ClientId = _customer.Id,
+            FlightId = _transport.Id,
+            TransportType = "Bus",
+            FromCity = "Berlin",
+            ToCity = "Prague",
+            DepartureDate = _departureDate,
+            Nights = 2,
+            HotelId = _hotel.Id,
+            SelectedServiceIds = new[] { _hotelService.Id }
+        };
+    }
+
+    [Fact]
+    public async Task CreateAsync_ValidRequest_CreatesTrip()
+    {
+        // Arrange
+        Trip? savedTrip = null;
+
+        _tripRepositoryMock
+            .Setup(repository => repository.AddAsync(
+                It.IsAny<Trip>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<Trip, CancellationToken>(
+                (trip, _) => savedTrip = trip)
+            .Returns(Task.CompletedTask);
+
+        // Act
+        var result = await _tripService.CreateAsync(CreateValidRequest());
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Null(result.ErrorCode);
+
+        Assert.NotNull(savedTrip);
+        Assert.Equal(_customer.Id, savedTrip.CustomerId);
+        Assert.Equal(_transport.Id, savedTrip.TransportId);
+        Assert.Equal(_hotel.Id, savedTrip.HotelId);
+
+        Assert.Equal(TransportType.Bus, savedTrip.TransportType);
+        Assert.Equal(TripStatus.Draft, savedTrip.Status);
+
+        Assert.Equal(240m, savedTrip.TransportPrice);
+        Assert.Equal(225m, savedTrip.HotelPrice);
+        Assert.Equal(465m, savedTrip.TotalPrice);
+
+        Assert.Single(savedTrip.SelectedServices);
+
+        var selectedService = savedTrip.SelectedServices.Single();
+
+        Assert.Equal(_hotelService.Id, selectedService.HotelServiceId);
+        Assert.Equal(savedTrip.Id, selectedService.TripId);
+        Assert.Equal(25m, selectedService.PriceAtBooking);
+
+        _distanceServiceMock.Verify(
+            service => service.GetDistanceKmAsync(
+                It.IsAny<CalculateDistanceRequest>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        _tripRepositoryMock.Verify(
+            repository => repository.AddAsync(
+                It.IsAny<Trip>(),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Theory]
+    [InlineData("Plane")]
+    [InlineData("Train")]
+    [InlineData("Ship")]
+    public async Task CreateAsync_UnsupportedTransport_ReturnsError(
+        string transportType)
+    {
+        // Arrange
+        var request = CreateValidRequest();
+        request.TransportType = transportType;
+
+        // Act
+        var result = await _tripService.CreateAsync(request);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal("UNSUPPORTED_TRANSPORT_TYPE", result.ErrorCode);
+
+        _clientRepositoryMock.Verify(
+            repository => repository.GetByIdAsync(
+                It.IsAny<int>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+
+        _distanceServiceMock.Verify(
+            service => service.GetDistanceKmAsync(
+                It.IsAny<CalculateDistanceRequest>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+
+        _tripRepositoryMock.Verify(
+            repository => repository.AddAsync(
+                It.IsAny<Trip>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateAsync_InvalidTransportType_ReturnsError()
+    {
+        // Arrange
+        var request = CreateValidRequest();
+        request.TransportType = "Helicopter";
+
+        // Act
+        var result = await _tripService.CreateAsync(request);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal("INVALID_TRANSPORT_TYPE", result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task CreateAsync_CustomerDoesNotExist_ReturnsError()
+    {
+        // Arrange
+        _clientRepositoryMock
+            .Setup(repository => repository.GetByIdAsync(
+                _customer.Id,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Customer?)null);
+
+        // Act
+        var result = await _tripService.CreateAsync(CreateValidRequest());
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal("CLIENT_NOT_FOUND", result.ErrorCode);
+
+        _tripRepositoryMock.Verify(
+            repository => repository.AddAsync(
+                It.IsAny<Trip>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateAsync_TransportDoesNotExist_ReturnsError()
+    {
+        // Arrange
+        _transportRepositoryMock
+            .Setup(repository => repository.GetByIdAsync(
+                _transport.Id,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Transport?)null);
+
+        // Act
+        var result = await _tripService.CreateAsync(CreateValidRequest());
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal("TRANSPORT_NOT_FOUND", result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task CreateAsync_RouteDoesNotMatch_ReturnsError()
+    {
+        // Arrange
+        var request = CreateValidRequest();
+        request.ToCity = "Vienna";
+
+        // Act
+        var result = await _tripService.CreateAsync(request);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal("TRANSPORT_ROUTE_MISMATCH", result.ErrorCode);
+
+        _distanceServiceMock.Verify(
+            service => service.GetDistanceKmAsync(
+                It.IsAny<CalculateDistanceRequest>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateAsync_DepartureDateDoesNotMatch_ReturnsError()
+    {
+        // Arrange
+        var request = CreateValidRequest();
+        request.DepartureDate = _departureDate.AddDays(1);
+
+        // Act
+        var result = await _tripService.CreateAsync(request);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal("DEPARTURE_DATE_MISMATCH", result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task CreateAsync_HotelDoesNotExist_ReturnsError()
+    {
+        // Arrange
+        _hotelRepositoryMock
+            .Setup(repository => repository.GetWithServicesAsync(
+                _hotel.Id,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Hotel?)null);
+
+        // Act
+        var result = await _tripService.CreateAsync(CreateValidRequest());
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal("HOTEL_NOT_FOUND", result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task CreateAsync_ServiceDoesNotBelongToHotel_ReturnsError()
+    {
+        // Arrange
+        var request = CreateValidRequest();
+        request.SelectedServiceIds = new[] { Guid.NewGuid() };
+
+        // Act
+        var result = await _tripService.CreateAsync(request);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal("HOTEL_SERVICE_NOT_FOUND", result.ErrorCode);
+
+        _tripRepositoryMock.Verify(
+            repository => repository.AddAsync(
+                It.IsAny<Trip>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task CreateAsync_DistanceCalculationFails_ReturnsError()
+    {
+        // Arrange
+        _distanceServiceMock
+            .Setup(service => service.GetDistanceKmAsync(
+                It.IsAny<CalculateDistanceRequest>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new CalculateDistanceResult(
+                false,
+                null,
+                "ROUTE_NOT_FOUND"));
+
+        // Act
+        var result = await _tripService.CreateAsync(CreateValidRequest());
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal("ROUTE_NOT_FOUND", result.ErrorCode);
+
+        _tripRepositoryMock.Verify(
+            repository => repository.AddAsync(
+                It.IsAny<Trip>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task CancelAsync_ExistingDraftTrip_CancelsTrip()
+    {
+        // Arrange
+        var trip = new Trip
+        {
+            Id = Guid.NewGuid(),
+            CustomerId = _customer.Id,
+            Status = TripStatus.Draft
+        };
+
+        _tripRepositoryMock
+            .Setup(repository => repository.GetByIdAsync(
+                trip.Id,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(trip);
+
+        _tripRepositoryMock
+            .Setup(repository => repository.UpdateAsync(
+                It.IsAny<Trip>(),
+                It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        // Act
+        var result = await _tripService.CancelAsync(trip.Id);
+
+        // Assert
+        Assert.True(result.Success);
+        Assert.Equal(TripStatus.Cancelled, trip.Status);
+
+        _tripRepositoryMock.Verify(
+            repository => repository.UpdateAsync(
+                It.Is<Trip>(item =>
+                    item.Id == trip.Id &&
+                    item.Status == TripStatus.Cancelled),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task CancelAsync_PaidTrip_ReturnsError()
+    {
+        // Arrange
+        var trip = new Trip
+        {
+            Id = Guid.NewGuid(),
+            Status = TripStatus.Paid
+        };
+
+        _tripRepositoryMock
+            .Setup(repository => repository.GetByIdAsync(
+                trip.Id,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(trip);
+
+        // Act
+        var result = await _tripService.CancelAsync(trip.Id);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal("TRIP_CANNOT_BE_CANCELLED", result.ErrorCode);
+
+        _tripRepositoryMock.Verify(
+            repository => repository.UpdateAsync(
+                It.IsAny<Trip>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task CancelAsync_TripDoesNotExist_ReturnsError()
+    {
+        // Arrange
+        var tripId = Guid.NewGuid();
+
+        _tripRepositoryMock
+            .Setup(repository => repository.GetByIdAsync(
+                tripId,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Trip?)null);
+
+        // Act
+        var result = await _tripService.CancelAsync(tripId);
+
+        // Assert
+        Assert.False(result.Success);
+        Assert.Equal("TRIP_NOT_FOUND", result.ErrorCode);
+    }
+}

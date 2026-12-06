@@ -23,6 +23,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\TravelAgencyManagementSystem.Domain\TravelAgencyManagementSystem.Domain.csproj" />
     <ProjectReference Include="..\..\src\TravelAgencyManagementSystem.Services\TravelAgencyManagementSystem.Services.csproj" />
+    <ProjectReference Include="..\..\src\TravelAgencyManagementSystem.Infrastructure\TravelAgencyManagementSystem.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
