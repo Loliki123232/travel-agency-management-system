@@ -1,12 +1,1171 @@
 ﻿<Window x:Class="TravelAgencyManagementSystem.Wpf.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:TravelAgencyManagementSystem.Wpf"
-        mc:Ignorable="d"
-        Title="{Binding Title}" Height="450" Width="800">
+        Title="{Binding Title}"
+        Height="760"
+        Width="1200"
+        MinHeight="680"
+        MinWidth="1000"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource WindowBackgroundBrush}">
+
+    <Window.Resources>
+
+        <Style x:Key="NavigationButtonStyle"
+               TargetType="{x:Type Button}">
+            <Setter Property="Foreground" Value="#DCE5F5"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="18,14"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,4,0,4"/>
+
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border x:Name="NavBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="9"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter
+                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                VerticalAlignment="Center"/>
+                        </Border>
+
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavBorder"
+                                        Property="Background"
+                                        Value="#2B4166"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+    </Window.Resources>
+
     <Grid>
 
+        <!-- ЭКРАН АВТОРИЗАЦИИ -->
+
+        <Grid x:Name="AuthenticationScreen">
+
+            <Grid.Style>
+                <Style TargetType="{x:Type Grid}">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsAuthenticated}"
+                                     Value="True">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+
+            <Grid Margin="24">
+
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.1*"/>
+                    <ColumnDefinition Width="0.9*"/>
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0"
+                        Background="#192C4D"
+                        CornerRadius="22"
+                        Padding="48">
+
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0">
+                            <TextBlock Text="TRAVEL"
+                                       Foreground="White"
+                                       FontSize="34"
+                                       FontWeight="Bold"/>
+
+                            <TextBlock Text="AGENCY"
+                                       Foreground="#8FAEFF"
+                                       FontSize="34"
+                                       FontWeight="Bold"
+                                       Margin="0,-5,0,0"/>
+
+                            <Border Width="55"
+                                    Height="4"
+                                    Background="#7899FF"
+                                    HorizontalAlignment="Left"
+                                    CornerRadius="2"
+                                    Margin="0,22,0,0"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="1"
+                                    VerticalAlignment="Center">
+                            <TextBlock Text="Откройте мир&#10;новых возможностей"
+                                       Foreground="White"
+                                       FontSize="31"
+                                       FontWeight="SemiBold"
+                                       TextWrapping="Wrap"
+                                       LineHeight="42"/>
+
+                            <TextBlock Text="Планируйте путешествия, выбирайте отели и создавайте маршруты в одном приложении."
+                                       Foreground="#B8C5DA"
+                                       FontSize="15"
+                                       TextWrapping="Wrap"
+                                       LineHeight="25"
+                                       Margin="0,24,0,0"/>
+                        </StackPanel>
+
+                        <Border Grid.Row="2"
+                                Background="#263D62"
+                                CornerRadius="12"
+                                Padding="18">
+                            <TextBlock Text="Ваше следующее путешествие начинается здесь."
+                                       Foreground="#E0E8F8"
+                                       FontSize="13"
+                                       TextWrapping="Wrap"/>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="1"
+                        Background="White"
+                        CornerRadius="22"
+                        Padding="48"
+                        Margin="20,0,0,0">
+
+                    <StackPanel VerticalAlignment="Center"
+                                MaxWidth="370"
+                                HorizontalAlignment="Center">
+
+                        <TextBlock Text="Добро пожаловать"
+                                   Foreground="{StaticResource PrimaryBrush}"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"/>
+
+                        <TextBlock Text="{Binding FormTitle}"
+                                   Foreground="{StaticResource TextBrush}"
+                                   FontSize="29"
+                                   FontWeight="Bold"
+                                   Margin="0,12,0,0"/>
+
+                        <TextBlock Text="{Binding FormDescription}"
+                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                   FontSize="13"
+                                   TextWrapping="Wrap"
+                                   LineHeight="21"
+                                   Margin="0,10,0,30"/>
+
+                        <TextBlock Text="Электронная почта"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextBrush}"
+                                   Margin="0,0,0,9"/>
+
+                        <TextBox Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}"
+                                 MaxLength="256"/>
+
+                        <TextBlock Text="Пароль"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextBrush}"
+                                   Margin="0,22,0,9"/>
+
+                        <PasswordBox x:Name="PasswordInput"
+                                     PasswordChanged="PasswordBox_OnPasswordChanged"/>
+
+                        <TextBlock Text="{Binding StatusMessage}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,16,0,0"
+                                   FontSize="12"
+                                   Visibility="{Binding HasStatusMessage,
+                                       Converter={StaticResource BooleanToVisibilityConverter}}">
+
+                            <TextBlock.Style>
+                                <Style TargetType="{x:Type TextBlock}">
+                                    <Setter Property="Foreground"
+                                            Value="{StaticResource SuccessBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsError}"
+                                                     Value="True">
+                                            <Setter Property="Foreground"
+                                                    Value="{StaticResource ErrorBrush}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <Button Content="{Binding SubmitButtonText}"
+                                Command="{Binding SubmitCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}"
+                                Margin="0,24,0,0"
+                                HorizontalAlignment="Stretch"/>
+
+                        <StackPanel Orientation="Horizontal"
+                                    HorizontalAlignment="Center"
+                                    Margin="0,25,0,0">
+
+                            <TextBlock Text="{Binding SwitchPrompt}"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       VerticalAlignment="Center"
+                                       FontSize="12"/>
+
+                            <Button Content="{Binding SwitchButtonText}"
+                                    Command="{Binding SwitchModeCommand}"
+                                    Style="{StaticResource LinkButtonStyle}"
+                                    Margin="5,0,0,0"
+                                    Click="SwitchModeButton_OnClick"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- ОСНОВНАЯ ЧАСТЬ ПРИЛОЖЕНИЯ -->
+
+        <Grid x:Name="MainApplicationScreen">
+
+            <Grid.Style>
+                <Style TargetType="{x:Type Grid}">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsAuthenticated}"
+                                     Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="250"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- БОКОВАЯ ПАНЕЛЬ -->
+
+            <Border Grid.Column="0"
+                    Background="#192C4D">
+
+                <Grid Margin="20">
+
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0"
+                                Margin="8,12,8,35">
+
+                        <TextBlock Text="TRAVEL"
+                                   Foreground="White"
+                                   FontSize="27"
+                                   FontWeight="Bold"/>
+
+                        <TextBlock Text="AGENCY"
+                                   Foreground="#8FAEFF"
+                                   FontSize="27"
+                                   FontWeight="Bold"
+                                   Margin="0,-5,0,0"/>
+
+                        <TextBlock Text="MANAGEMENT SYSTEM"
+                                   Foreground="#AABBD5"
+                                   FontSize="9"
+                                   Margin="0,7,0,0"/>
+                    </StackPanel>
+
+                    <TextBlock Grid.Row="1"
+                               Text="МЕНЮ"
+                               Foreground="#8498B8"
+                               FontSize="10"
+                               FontWeight="Bold"
+                               Margin="10,0,0,12"/>
+
+                    <StackPanel Grid.Row="2">
+
+                        <Button Content="⌂    Главная"
+                                Command="{Binding NavigateCommand}"
+                                CommandParameter="Home"
+                                Style="{StaticResource NavigationButtonStyle}"/>
+
+                        <Button Content="▤    Отели"
+                                Command="{Binding NavigateCommand}"
+                                CommandParameter="Hotels"
+                                Style="{StaticResource NavigationButtonStyle}"/>
+
+                        <Button Content="✈    Транспорт"
+                                Command="{Binding NavigateCommand}"
+                                CommandParameter="Transport"
+                                Style="{StaticResource NavigationButtonStyle}"/>
+
+                        <Button Content="▣    Мои поездки"
+                                Command="{Binding NavigateCommand}"
+                                CommandParameter="Trips"
+                                Style="{StaticResource NavigationButtonStyle}"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="3">
+
+                        <Border Height="1"
+                                Background="#344968"
+                                Margin="0,0,0,18"/>
+
+                        <TextBlock Text="{Binding CurrentClient.Email}"
+                                   Foreground="#B8C5DA"
+                                   FontSize="11"
+                                   TextTrimming="CharacterEllipsis"
+                                   Margin="8,0,8,12"/>
+
+                        <Button Content="↪    Выйти из аккаунта"
+                                Command="{Binding LogoutCommand}"
+                                Style="{StaticResource NavigationButtonStyle}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- РАБОЧАЯ ОБЛАСТЬ -->
+
+            <Grid Grid.Column="1"
+                  Background="{StaticResource WindowBackgroundBrush}"
+                  Margin="32">
+
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- ВЕРХНЯЯ ПАНЕЛЬ -->
+
+                <Border Grid.Row="0"
+                        Background="White"
+                        CornerRadius="14"
+                        Padding="24"
+                        Margin="0,0,0,25">
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel>
+                            <TextBlock Text="{Binding CurrentSectionTitle}"
+                                       Foreground="{StaticResource TextBrush}"
+                                       FontSize="23"
+                                       FontWeight="Bold"/>
+
+                            <TextBlock Text="{Binding CurrentSectionDescription}"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       FontSize="12"
+                                       Margin="0,6,0,0"/>
+                        </StackPanel>
+
+                        <Border Grid.Column="1"
+                                Background="#EDF1FF"
+                                CornerRadius="10"
+                                Padding="14,9"
+                                VerticalAlignment="Center">
+
+                            <TextBlock Text="ЛИЧНЫЙ КАБИНЕТ"
+                                       Foreground="{StaticResource PrimaryBrush}"
+                                       FontWeight="SemiBold"
+                                       FontSize="10"/>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <!-- ГЛАВНАЯ СТРАНИЦА -->
+
+                <Grid Grid.Row="1"
+                      x:Name="HomeContent">
+
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}">
+                            <Setter Property="Visibility" Value="Visible"/>
+                            <Style.Triggers>
+
+                                <DataTrigger Binding="{Binding CurrentSection}"
+                                             Value="Hotels">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+
+                                <DataTrigger Binding="{Binding CurrentSection}"
+                                             Value="Transport">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+
+                                <DataTrigger Binding="{Binding CurrentSection}"
+                                             Value="Trips">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                </DataTrigger>
+
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+
+                            <Border Background="#3157D5"
+                                    CornerRadius="18"
+                                    Padding="30"
+                                    Margin="0,0,0,22">
+
+                                <StackPanel>
+                                    <TextBlock Text="{Binding WelcomeMessage}"
+                                               Foreground="White"
+                                               FontSize="25"
+                                               FontWeight="Bold"/>
+
+                                    <TextBlock Text="Рады видеть вас в туристическом кабинете."
+                                               Foreground="#E0E8FF"
+                                               FontSize="14"
+                                               Margin="0,10,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <TextBlock Text="Возможности приложения"
+                                       Foreground="{StaticResource TextBrush}"
+                                       FontSize="18"
+                                       FontWeight="Bold"
+                                       Margin="0,0,0,16"/>
+
+                            <UniformGrid Columns="2">
+
+                                <Border Background="White"
+                                        CornerRadius="14"
+                                        Padding="22"
+                                        Margin="0,0,10,10">
+                                    <StackPanel>
+                                        <TextBlock Text="Отели"
+                                                   FontSize="17"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource TextBrush}"/>
+
+                                        <TextBlock Text="Выбирайте отели и дополнительные услуги."
+                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,9,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="White"
+                                        CornerRadius="14"
+                                        Padding="22"
+                                        Margin="10,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="Транспорт"
+                                                   FontSize="17"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource TextBrush}"/>
+
+                                        <TextBlock Text="Подбирайте транспорт для своего маршрута."
+                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,9,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="White"
+                                        CornerRadius="14"
+                                        Padding="22"
+                                        Margin="0,10,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Мои поездки"
+                                                   FontSize="17"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource TextBrush}"/>
+
+                                        <TextBlock Text="Следите за своими бронированиями."
+                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,9,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="White"
+                                        CornerRadius="14"
+                                        Padding="22"
+                                        Margin="10,10,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Личный кабинет"
+                                                   FontSize="17"
+                                                   FontWeight="Bold"
+                                                   Foreground="{StaticResource TextBrush}"/>
+
+                                        <TextBlock Text="Управляйте своей учётной записью."
+                                                   Foreground="{StaticResource SecondaryTextBrush}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,9,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                            </UniformGrid>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+
+                <!-- КАТАЛОГ ОТЕЛЕЙ -->
+
+                <Grid Grid.Row="1"
+                      x:Name="HotelCatalogContent">
+
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CurrentSection}"
+                                             Value="Hotels">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.35*"/>
+                        <ColumnDefinition Width="0.9*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- СПИСОК ОТЕЛЕЙ -->
+
+                    <ScrollViewer Grid.Column="0"
+                                  VerticalScrollBarVisibility="Auto"
+                                  Margin="0,0,18,0">
+
+                        <StackPanel>
+
+                            <TextBlock Text="{Binding HotelCatalogMessage}"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       FontSize="13"
+                                       Margin="0,0,0,18"/>
+
+                            <ItemsControl ItemsSource="{Binding Hotels}">
+
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+
+                                        <Button Command="{Binding DataContext.SelectHotelCommand,
+                                                  RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                CommandParameter="{Binding}"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Padding="0"
+                                                HorizontalContentAlignment="Stretch"
+                                                Cursor="Hand"
+                                                Margin="0,0,0,14">
+
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="{x:Type Button}">
+
+                                                    <Border x:Name="CardBorder"
+                                                            Background="White"
+                                                            BorderBrush="#E7EBF3"
+                                                            BorderThickness="1"
+                                                            CornerRadius="15"
+                                                            Padding="20">
+
+                                                        <ContentPresenter/>
+                                                    </Border>
+
+                                                    <ControlTemplate.Triggers>
+
+                                                        <Trigger Property="IsMouseOver"
+                                                                 Value="True">
+                                                            <Setter TargetName="CardBorder"
+                                                                    Property="BorderBrush"
+                                                                    Value="#7899FF"/>
+                                                            <Setter TargetName="CardBorder"
+                                                                    Property="Background"
+                                                                    Value="#F8FAFF"/>
+                                                        </Trigger>
+
+                                                        <Trigger Property="IsPressed"
+                                                                 Value="True">
+                                                            <Setter TargetName="CardBorder"
+                                                                    Property="Background"
+                                                                    Value="#EDF1FF"/>
+                                                        </Trigger>
+
+                                                        <DataTrigger Binding="{Binding IsSelected}"
+                                                                     Value="True">
+                                                            <Setter TargetName="CardBorder"
+                                                                    Property="BorderBrush"
+                                                                    Value="#3157D5"/>
+                                                            <Setter TargetName="CardBorder"
+                                                                    Property="BorderThickness"
+                                                                    Value="2"/>
+                                                            <Setter TargetName="CardBorder"
+                                                                    Property="Background"
+                                                                    Value="#F5F7FF"/>
+                                                        </DataTrigger>
+
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel Grid.Column="0">
+
+                                                    <TextBlock Text="{Binding Name}"
+                                                               Foreground="{StaticResource TextBrush}"
+                                                               FontSize="17"
+                                                               FontWeight="Bold"
+                                                               TextWrapping="Wrap"/>
+
+                                                    <TextBlock Text="{Binding Category}"
+                                                               Foreground="{StaticResource PrimaryBrush}"
+                                                               FontSize="12"
+                                                               FontWeight="SemiBold"
+                                                               Margin="0,8,0,0"/>
+
+                                                    <TextBlock Text="{Binding Services}"
+                                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                                               FontSize="11"
+                                                               TextWrapping="Wrap"
+                                                               Margin="0,12,10,0"/>
+                                                </StackPanel>
+
+                                                <Border Grid.Column="1"
+                                                        Background="#EDF1FF"
+                                                        CornerRadius="10"
+                                                        Padding="12,10"
+                                                        VerticalAlignment="Center"
+                                                        Margin="8,0,0,0">
+
+                                                    <TextBlock Text="{Binding Price}"
+                                                               Foreground="{StaticResource PrimaryBrush}"
+                                                               FontSize="12"
+                                                               FontWeight="Bold"
+                                                               TextWrapping="Wrap"/>
+                                                </Border>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- ПАНЕЛЬ ПОДРОБНОСТЕЙ ОТЕЛЯ -->
+
+                    <Border Grid.Column="1"
+                            Background="White"
+                            CornerRadius="16"
+                            Padding="22">
+
+                        <Grid>
+
+                            <!-- ПОДСКАЗКА -->
+
+                            <StackPanel VerticalAlignment="Center"
+                                        HorizontalAlignment="Center"
+                                        MaxWidth="230">
+
+                                <StackPanel.Style>
+                                    <Style TargetType="{x:Type StackPanel}">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasSelectedHotel}"
+                                                         Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+
+                                <TextBlock Text="Выберите отель"
+                                           Foreground="{StaticResource TextBrush}"
+                                           FontSize="20"
+                                           FontWeight="Bold"
+                                           TextAlignment="Center"/>
+
+                                <TextBlock Text="Нажмите на карточку слева, чтобы посмотреть подробную информацию и дополнительные услуги."
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           FontSize="13"
+                                           TextWrapping="Wrap"
+                                           TextAlignment="Center"
+                                           Margin="0,12,0,0"/>
+                            </StackPanel>
+
+                            <!-- ИНФОРМАЦИЯ ОБ ОТЕЛЕ -->
+
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+
+                                <StackPanel>
+
+                                    <StackPanel.Style>
+                                        <Style TargetType="{x:Type StackPanel}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasSelectedHotel}"
+                                                             Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+
+                                    <TextBlock Text="ПОДРОБНОСТИ"
+                                               Foreground="{StaticResource PrimaryBrush}"
+                                               FontSize="10"
+                                               FontWeight="Bold"/>
+
+                                    <TextBlock Text="{Binding SelectedHotel.Name}"
+                                               Foreground="{StaticResource TextBrush}"
+                                               FontSize="21"
+                                               FontWeight="Bold"
+                                               TextWrapping="Wrap"
+                                               Margin="0,12,0,0"/>
+
+                                    <Border Background="#EDF1FF"
+                                            CornerRadius="9"
+                                            Padding="12,9"
+                                            HorizontalAlignment="Left"
+                                            Margin="0,14,0,0">
+
+                                        <TextBlock Text="{Binding SelectedHotel.Category}"
+                                                   Foreground="{StaticResource PrimaryBrush}"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"/>
+                                    </Border>
+
+                                    <TextBlock Text="Стоимость проживания"
+                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                               FontSize="12"
+                                               Margin="0,25,0,7"/>
+
+                                    <TextBlock Text="{Binding SelectedHotel.Price}"
+                                               Foreground="{StaticResource PrimaryBrush}"
+                                               FontSize="19"
+                                               FontWeight="Bold"
+                                               TextWrapping="Wrap"/>
+
+                                    <Border Height="1"
+                                            Background="#E9EDF4"
+                                            Margin="0,24,0,20"/>
+
+                                    <TextBlock Text="Дополнительные услуги"
+                                               Foreground="{StaticResource TextBrush}"
+                                               FontSize="16"
+                                               FontWeight="Bold"/>
+
+                                    <TextBlock Text="Доступные услуги отеля"
+                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                               FontSize="11"
+                                               Margin="0,7,0,15"/>
+
+                                    <ItemsControl ItemsSource="{Binding SelectedHotel.ServiceDetails}">
+
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+
+                                                <Border Background="#F7F8FC"
+                                                        CornerRadius="10"
+                                                        Padding="12"
+                                                        Margin="0,0,0,9">
+
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="*"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <StackPanel Grid.Column="0">
+                                                            <TextBlock Text="{Binding Name}"
+                                                                       Foreground="{StaticResource TextBrush}"
+                                                                       FontSize="12"
+                                                                       FontWeight="SemiBold"
+                                                                       TextWrapping="Wrap"/>
+
+                                                            <TextBlock Text="{Binding Category}"
+                                                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                                                       FontSize="10"
+                                                                       Margin="0,4,0,0"/>
+                                                        </StackPanel>
+
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding Price}"
+                                                                   Foreground="{StaticResource PrimaryBrush}"
+                                                                   FontSize="11"
+                                                                   FontWeight="Bold"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="8,0,0,0"/>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- КАТАЛОГ ТРАНСПОРТА -->
+
+                <Grid Grid.Row="1"
+                      x:Name="TransportCatalogContent">
+
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CurrentSection}"
+                                             Value="Transport">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.35*"/>
+                        <ColumnDefinition Width="0.9*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- СПИСОК РЕЙСОВ -->
+
+                    <ScrollViewer Grid.Column="0"
+                                  VerticalScrollBarVisibility="Auto"
+                                  Margin="0,0,18,0">
+
+                        <StackPanel>
+
+                            <TextBlock Text="{Binding TransportCatalogMessage}"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       FontSize="13"
+                                       Margin="0,0,0,18"/>
+
+                            <ItemsControl ItemsSource="{Binding Transports}">
+
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+
+                                        <Button Command="{Binding DataContext.SelectTransportCommand,
+                                                  RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                CommandParameter="{Binding}"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Padding="0"
+                                                HorizontalContentAlignment="Stretch"
+                                                Cursor="Hand"
+                                                Margin="0,0,0,14">
+
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="{x:Type Button}">
+
+                                                    <Border x:Name="CardBorder"
+                                                            Background="White"
+                                                            BorderBrush="#E7EBF3"
+                                                            BorderThickness="1"
+                                                            CornerRadius="15"
+                                                            Padding="20">
+
+                                                        <ContentPresenter/>
+                                                    </Border>
+
+                                                    <ControlTemplate.Triggers>
+
+                                                        <Trigger Property="IsMouseOver"
+                                                                 Value="True">
+                                                            <Setter TargetName="CardBorder"
+                                                                    Property="BorderBrush"
+                                                                    Value="#7899FF"/>
+                                                            <Setter TargetName="CardBorder"
+                                                                    Property="Background"
+                                                                    Value="#F8FAFF"/>
+                                                        </Trigger>
+
+                                                        <Trigger Property="IsPressed"
+                                                                 Value="True">
+                                                            <Setter TargetName="CardBorder"
+                                                                    Property="Background"
+                                                                    Value="#EDF1FF"/>
+                                                        </Trigger>
+
+                                                        <DataTrigger Binding="{Binding IsSelected}"
+                                                                     Value="True">
+                                                            <Setter TargetName="CardBorder"
+                                                                    Property="BorderBrush"
+                                                                    Value="#3157D5"/>
+                                                            <Setter TargetName="CardBorder"
+                                                                    Property="BorderThickness"
+                                                                    Value="2"/>
+                                                            <Setter TargetName="CardBorder"
+                                                                    Property="Background"
+                                                                    Value="#F5F7FF"/>
+                                                        </DataTrigger>
+
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+
+                                                <StackPanel Grid.Column="0">
+
+                                                    <StackPanel Orientation="Horizontal">
+
+                                                        <TextBlock Text="{Binding TypeIcon}"
+                                                                   FontSize="19"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="0,0,10,0"/>
+
+                                                        <TextBlock Text="{Binding TypeName}"
+                                                                   Foreground="{StaticResource PrimaryBrush}"
+                                                                   FontSize="12"
+                                                                   FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center"/>
+                                                    </StackPanel>
+
+                                                    <TextBlock Text="{Binding Route}"
+                                                               Foreground="{StaticResource TextBrush}"
+                                                               FontSize="17"
+                                                               FontWeight="Bold"
+                                                               TextWrapping="Wrap"
+                                                               Margin="0,12,0,0"/>
+
+                                                    <TextBlock Text="{Binding DepartureDateText}"
+                                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                                               FontSize="11"
+                                                               Margin="0,9,0,0"/>
+
+                                                    <TextBlock Text="{Binding DurationText}"
+                                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                                               FontSize="11"
+                                                               Margin="0,5,0,0"/>
+                                                </StackPanel>
+
+                                                <Border Grid.Column="1"
+                                                        Background="#EDF1FF"
+                                                        CornerRadius="10"
+                                                        Padding="12,10"
+                                                        VerticalAlignment="Center"
+                                                        Margin="8,0,0,0">
+
+                                                    <TextBlock Text="{Binding PriceText}"
+                                                               Foreground="{StaticResource PrimaryBrush}"
+                                                               FontSize="12"
+                                                               FontWeight="Bold"
+                                                               TextWrapping="Wrap"/>
+                                                </Border>
+                                            </Grid>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- ПОДРОБНОСТИ РЕЙСА -->
+
+                    <Border Grid.Column="1"
+                            Background="White"
+                            CornerRadius="16"
+                            Padding="22">
+
+                        <Grid>
+
+                            <!-- ПОДСКАЗКА -->
+
+                            <StackPanel VerticalAlignment="Center"
+                                        HorizontalAlignment="Center"
+                                        MaxWidth="230">
+
+                                <StackPanel.Style>
+                                    <Style TargetType="{x:Type StackPanel}">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasSelectedTransport}"
+                                                         Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+
+                                <TextBlock Text="Выберите рейс"
+                                           Foreground="{StaticResource TextBrush}"
+                                           FontSize="20"
+                                           FontWeight="Bold"
+                                           TextAlignment="Center"/>
+
+                                <TextBlock Text="Нажмите на карточку слева, чтобы посмотреть подробную информацию о выбранном транспорте."
+                                           Foreground="{StaticResource SecondaryTextBrush}"
+                                           FontSize="13"
+                                           TextWrapping="Wrap"
+                                           TextAlignment="Center"
+                                           Margin="0,12,0,0"/>
+                            </StackPanel>
+
+                            <!-- ПОДРОБНАЯ ИНФОРМАЦИЯ -->
+
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+
+                                <StackPanel>
+
+                                    <StackPanel.Style>
+                                        <Style TargetType="{x:Type StackPanel}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasSelectedTransport}"
+                                                             Value="True">
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+
+                                    <TextBlock Text="ПОДРОБНОСТИ РЕЙСА"
+                                               Foreground="{StaticResource PrimaryBrush}"
+                                               FontSize="10"
+                                               FontWeight="Bold"/>
+
+                                    <TextBlock Text="{Binding SelectedTransport.TypeIcon}"
+                                               FontSize="36"
+                                               Margin="0,16,0,0"/>
+
+                                    <TextBlock Text="{Binding SelectedTransport.TypeName}"
+                                               Foreground="{StaticResource PrimaryBrush}"
+                                               FontSize="14"
+                                               FontWeight="SemiBold"
+                                               Margin="0,8,0,0"/>
+
+                                    <TextBlock Text="{Binding SelectedTransport.Route}"
+                                               Foreground="{StaticResource TextBrush}"
+                                               FontSize="22"
+                                               FontWeight="Bold"
+                                               TextWrapping="Wrap"
+                                               Margin="0,12,0,0"/>
+
+                                    <Border Background="#EDF1FF"
+                                            CornerRadius="9"
+                                            Padding="12,10"
+                                            HorizontalAlignment="Left"
+                                            Margin="0,16,0,0">
+
+                                        <TextBlock Text="Информация о маршруте"
+                                                   Foreground="{StaticResource PrimaryBrush}"
+                                                   FontSize="11"
+                                                   FontWeight="SemiBold"/>
+                                    </Border>
+
+                                    <TextBlock Text="Отправление"
+                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                               FontSize="12"
+                                               Margin="0,25,0,6"/>
+
+                                    <TextBlock Text="{Binding SelectedTransport.DepartureDateText}"
+                                               Foreground="{StaticResource TextBrush}"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"/>
+
+                                    <TextBlock Text="Прибытие"
+                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                               FontSize="12"
+                                               Margin="0,18,0,6"/>
+
+                                    <TextBlock Text="{Binding SelectedTransport.ArrivalDateText}"
+                                               Foreground="{StaticResource TextBrush}"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"/>
+
+                                    <TextBlock Text="Продолжительность поездки"
+                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                               FontSize="12"
+                                               Margin="0,18,0,6"/>
+
+                                    <TextBlock Text="{Binding SelectedTransport.DurationText}"
+                                               Foreground="{StaticResource TextBrush}"
+                                               FontSize="15"
+                                               FontWeight="SemiBold"/>
+
+                                    <Border Height="1"
+                                            Background="#E9EDF4"
+                                            Margin="0,24,0,20"/>
+
+                                    <TextBlock Text="Стоимость перевозки"
+                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                               FontSize="12"
+                                               Margin="0,0,0,7"/>
+
+                                    <TextBlock Text="{Binding SelectedTransport.PriceText}"
+                                               Foreground="{StaticResource PrimaryBrush}"
+                                               FontSize="21"
+                                               FontWeight="Bold"
+                                               TextWrapping="Wrap"/>
+
+                                    <TextBlock Text="Цена указана за километр."
+                                               Foreground="{StaticResource SecondaryTextBrush}"
+                                               FontSize="11"
+                                               Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+                </Grid>
+
+                <!-- МОИ ПОЕЗДКИ -->
+
+                <Grid Grid.Row="1"
+                      x:Name="TripsContent">
+
+                    <Grid.Style>
+                        <Style TargetType="{x:Type Grid}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding CurrentSection}"
+                                             Value="Trips">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Style>
+
+                    <Border Background="White"
+                            CornerRadius="18"
+                            Padding="35"
+                            VerticalAlignment="Top">
+
+                        <StackPanel>
+
+                            <TextBlock Text="Мои поездки"
+                                       FontSize="22"
+                                       FontWeight="Bold"
+                                       Foreground="{StaticResource TextBrush}"/>
+
+                            <TextBlock Text="Здесь будут отображаться ваши поездки и бронирования."
+                                       FontSize="14"
+                                       Foreground="{StaticResource SecondaryTextBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,12,0,0"/>
+
+                            <TextBlock Text="Раздел будет реализован на следующем этапе разработки."
+                                       FontSize="12"
+                                       Foreground="{StaticResource PrimaryBrush}"
+                                       Margin="0,25,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+
+            </Grid>
+        </Grid>
     </Grid>
 </Window>

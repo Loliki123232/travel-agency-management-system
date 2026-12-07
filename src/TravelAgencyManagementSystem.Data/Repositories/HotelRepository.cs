@@ -16,10 +16,11 @@ public class HotelRepository : IHotelRepository
     }
 
     public async Task<IReadOnlyList<Hotel>> GetAllAsync(
-        CancellationToken cancellationToken = default)
+     CancellationToken cancellationToken = default)
     {
         return await _context.Hotels
             .AsNoTracking()
+            .Include(hotel => hotel.Services)
             .OrderBy(hotel => hotel.Name)
             .ToListAsync(cancellationToken);
     }

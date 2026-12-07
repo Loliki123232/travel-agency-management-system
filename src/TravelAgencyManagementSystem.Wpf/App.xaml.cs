@@ -4,7 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using System;
 using System.Windows;
+using TravelAgencyManagementSystem.Data.Context;
 using TravelAgencyManagementSystem.Data.DependencyInjection;
+using TravelAgencyManagementSystem.Data.Seed;
 using TravelAgencyManagementSystem.Infrastructure.DependencyInjection;
 using TravelAgencyManagementSystem.Services.DependencyInjection;
 using TravelAgencyManagementSystem.Wpf.ViewModels;
@@ -15,7 +17,7 @@ public partial class App : Application
 {
     private IHost? _host;
 
-    protected override void OnStartup(StartupEventArgs e)
+    protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
@@ -33,22 +35,39 @@ public partial class App : Application
                         "Проверьте ConnectionStrings:DefaultConnection.");
                 }
 
-                // Регистрация PostgreSQL и репозиториев.
                 services.AddDataServices(connectionString);
-
-                // Регистрация бизнес-сервисов.
                 services.AddApplicationServices();
-
-                // Регистрация внешних интеграций.
                 services.AddInfrastructureServices();
 
-                // Регистрация WPF-компонентов.
                 services.AddSingleton<MainViewModel>();
                 services.AddSingleton<MainWindow>();
             })
             .Build();
 
-        _host.Start();
+        await _host.StartAsync();
+
+        // Создаём отдельную область зависимостей
+        // для работы с базой данных.
+        using (var scope = _host.Services.CreateScope())
+        {
+            try
+            {
+                var dbContext = scope.ServiceProvider
+                    .GetRequiredService<TourDbContext>();
+
+                await HotelDataSeeder.SeedAsync(dbContext);
+                await TransportDataSeeder.SeedAsync(dbContext);
+            }
+            catch (Exception)
+            {
+                MessageBox.Show(
+                    "Не удалось подготовить каталог отелей. " +
+                    "Проверьте, запущен ли PostgreSQL в Docker.",
+                    "Ошибка подключения к базе данных",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
 
         var mainWindow = _host.Services
             .GetRequiredService<MainWindow>();

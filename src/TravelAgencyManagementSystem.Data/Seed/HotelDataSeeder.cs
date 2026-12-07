@@ -1,0 +1,194 @@
+﻿
+using Microsoft.EntityFrameworkCore;
+using TravelAgencyManagementSystem.Data.Context;
+using TravelAgencyManagementSystem.Domain.Entities;
+using TravelAgencyManagementSystem.Domain.Enums;
+
+namespace TravelAgencyManagementSystem.Data.Seed;
+
+public static class HotelDataSeeder
+{
+    public static async Task SeedAsync(
+        TourDbContext context,
+        CancellationToken cancellationToken = default)
+    {
+        // Если отели уже есть, повторно данные не добавляем.
+        if (await context.Hotels.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var hotels = new List<Hotel>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "Grand Moscow Hotel",
+                Category = HotelCategory.FiveStars,
+                BasePricePerNight = 12500m,
+                Services =
+                [
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Завтрак «шведский стол»",
+                        Category = HotelServiceCategory.Meal,
+                        Price = 1500m
+                    },
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Спа и бассейн",
+                        Category = HotelServiceCategory.Amenity,
+                        Price = 2500m
+                    },
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Обзорная экскурсия по городу",
+                        Category = HotelServiceCategory.Excursion,
+                        Price = 3000m
+                    }
+                ]
+            },
+
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "Nevsky Palace",
+                Category = HotelCategory.FiveStars,
+                BasePricePerNight = 11000m,
+                Services =
+                [
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Завтрак",
+                        Category = HotelServiceCategory.Meal,
+                        Price = 1200m
+                    },
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Фитнес-центр",
+                        Category = HotelServiceCategory.Amenity,
+                        Price = 800m
+                    }
+                ]
+            },
+
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "Kazan Riviera",
+                Category = HotelCategory.FourStars,
+                BasePricePerNight = 7500m,
+                Services =
+                [
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Завтрак",
+                        Category = HotelServiceCategory.Meal,
+                        Price = 900m
+                    },
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Аквапарк",
+                        Category = HotelServiceCategory.Amenity,
+                        Price = 1800m
+                    },
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Экскурсия по Казани",
+                        Category = HotelServiceCategory.Excursion,
+                        Price = 2000m
+                    }
+                ]
+            },
+
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "Sochi Sea Resort",
+                Category = HotelCategory.FourStars,
+                BasePricePerNight = 8200m,
+                Services =
+                [
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Полупансион",
+                        Category = HotelServiceCategory.Meal,
+                        Price = 1700m
+                    },
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Доступ к бассейну",
+                        Category = HotelServiceCategory.Amenity,
+                        Price = 1000m
+                    }
+                ]
+            },
+
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "Baikal Comfort",
+                Category = HotelCategory.ThreeStars,
+                BasePricePerNight = 4200m,
+                Services =
+                [
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Континентальный завтрак",
+                        Category = HotelServiceCategory.Meal,
+                        Price = 600m
+                    },
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Экскурсия на Байкал",
+                        Category = HotelServiceCategory.Excursion,
+                        Price = 3500m
+                    }
+                ]
+            },
+
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = "Golden Ring Inn",
+                Category = HotelCategory.ThreeStars,
+                BasePricePerNight = 3800m,
+                Services =
+                [
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Завтрак",
+                        Category = HotelServiceCategory.Meal,
+                        Price = 500m
+                    },
+                    new HotelService
+                    {
+                        Id = Guid.NewGuid(),
+                        Name = "Экскурсия по историческому центру",
+                        Category = HotelServiceCategory.Excursion,
+                        Price = 1200m
+                    }
+                ]
+            }
+        };
+
+        await context.Hotels.AddRangeAsync(
+            hotels,
+            cancellationToken);
+
+        await context.SaveChangesAsync(cancellationToken);
+    }
+}
