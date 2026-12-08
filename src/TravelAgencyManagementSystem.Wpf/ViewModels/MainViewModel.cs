@@ -14,6 +14,7 @@ namespace TravelAgencyManagementSystem.Wpf.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private readonly IServiceScopeFactory _scopeFactory;
+    private long _adminTripsVersion;
     private readonly IAuthService _authService;
     private readonly IHotelRepository _hotelRepository;
     private readonly ITransportRepository _transportRepository;
@@ -465,6 +466,7 @@ public partial class MainViewModel : ObservableObject
     {
         var client = CurrentClient;
         var section = CurrentSection;
+        var adminTripsVersion = _adminTripsVersion;
         if (client is null || section is not ("Trips" or "Admin")) return;
 
         using var scope = _scopeFactory.CreateScope();
@@ -480,6 +482,7 @@ public partial class MainViewModel : ObservableObject
         var versions = rows.Select(t => (t.Id, t.Status, t.History.Count));
         if (section == "Admin")
         {
+            if (adminTripsVersion != _adminTripsVersion) return;
             if (versions.SequenceEqual(AdminTrips.Select(t => (t.Id, t.Status, t.History.Count)))) return;
             AdminTrips.Clear();
             foreach (var row in rows) AdminTrips.Add(row);
@@ -592,6 +595,7 @@ public partial class MainViewModel : ObservableObject
 
             AdminClients.Clear();
             foreach (var client in clients) AdminClients.Add(client);
+            _adminTripsVersion++;
             AdminTrips.Clear();
             foreach (var trip in trips) AdminTrips.Add(trip);
             AdminHotels.Clear();
@@ -919,68 +923,42 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task MarkAdminTripPaidAsync(Trip? trip)
+    private async Task UpdateAdminTripPaymentAsync(Trip? trip)
     {
-        if (CurrentClient?.IsAdmin != true || trip is null)
+        if (CurrentClient is not { IsAdmin: true } actor ||
+            trip is null || trip.Status is not (TripStatus.Confirmed or TripStatus.Paid))
             return;
 
-        if (trip.Status != TripStatus.Confirmed)
-        {
-            AdminMessage = "Отметить оплату можно только у подтверждённого бронирования.";
-            return;
-        }
-
-        try
-        {
-            var storedTrip = await _tripRepository.GetByIdAsync(trip.Id);
-            if (storedTrip is null)
-            {
-                AdminMessage = "Бронирование не найдено.";
-                return;
-            }
-
-            var result = await _tripService.ChangeStatusAsync(storedTrip.Id, CurrentClient.Id, TripStatus.Paid);
-            if (!result.Success) { AdminMessage = $"Операция отклонена: {result.ErrorCode}"; await LoadAdminAsync(); return; }
-            await LoadAdminAsync();
-            AdminMessage = "Бронирование отмечено как оплаченное (учебная операция).";
-        }
-        catch
-        {
-            AdminMessage = "Не удалось изменить статус бронирования.";
-        }
-    }
-
-    [RelayCommand]
-    private async Task ReverseAdminTripPaymentAsync(Trip? trip)
-    {
-        if (CurrentClient is not { IsAdmin: true } actor || trip?.Status != TripStatus.Paid)
-            return;
-
-        if (System.Windows.MessageBox.Show(
+        var reversePayment = trip.Status == TripStatus.Paid;
+        if (reversePayment && System.Windows.MessageBox.Show(
             System.Windows.Application.Current.MainWindow,
-            "Снять отметку об оплате и вернуть заказ в статус «Подтверждена»?",
-            "Отмена отметки об оплате", System.Windows.MessageBoxButton.YesNo,
+            "Отменить оплату и вернуть заказ в статус «Подтверждена»?",
+            "Отмена оплаты", System.Windows.MessageBoxButton.YesNo,
             System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes)
             return;
 
         try
         {
-            var result = await _tripService.ReversePaymentAsync(trip.Id, actor.Id);
+            var result = reversePayment
+                ? await _tripService.ReversePaymentAsync(trip.Id, actor.Id)
+                : await _tripService.ChangeStatusAsync(trip.Id, actor.Id, TripStatus.Paid);
             await LoadAdminAsync();
-            AdminMessage = result.Success
-                ? "Отметка об оплате снята. Заказ снова подтверждён."
-                : "Отменить отметку не удалось. Проверьте текущий статус заказа.";
+            AdminMessage = !result.Success
+                ? "Не удалось изменить оплату. Проверьте текущий статус заказа."
+                : reversePayment
+                    ? "Оплата отменена. Заказ снова подтверждён."
+                    : "Бронирование отмечено как оплаченное (учебная операция).";
         }
         catch (Exception)
         {
-            AdminMessage = "Не удалось сохранить отмену оплаты. Проверьте подключение к базе.";
+            AdminMessage = "Не удалось сохранить изменение оплаты. Проверьте подключение к базе.";
         }
     }
 
     [RelayCommand]
     private async Task CancelAdminTripAsync(Trip? trip)
     {
-        if (CurrentClient?.IsAdmin != true || trip is null)
+        if (CurrentClient is not { IsAdmin: true } actor || trip is null)
             return;
 
         if (!TripStatusRules.CanTransition(trip.Status, TripStatus.Cancelled))
@@ -989,6 +967,16 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        var reason = Microsoft.VisualBasic.Interaction.InputBox(
+            $"Укажите причину отмены поездки {trip.FromCity} — {trip.ToCity} (до 500 символов).",
+            "Отмена заказа").Trim();
+        if (reason.Length == 0) return;
+        if (reason.Length > 500)
+        {
+            AdminMessage = "Сократите комментарий до 500 символов.";
+            return;
+        }
+
         try
         {
             var storedTrip = await _tripRepository.GetByIdAsync(trip.Id);
@@ -998,7 +986,7 @@ public partial class MainViewModel : ObservableObject
                 return;
             }
 
-            var result = await _tripService.ChangeStatusAsync(storedTrip.Id, CurrentClient.Id, TripStatus.Cancelled);
+            var result = await _tripService.ChangeStatusAsync(storedTrip.Id, actor.Id, TripStatus.Cancelled, reason: reason);
             if (!result.Success) { AdminMessage = $"Операция отклонена: {result.ErrorCode}"; await LoadAdminAsync(); return; }
             await LoadAdminAsync();
             AdminMessage = "Бронирование отменено.";

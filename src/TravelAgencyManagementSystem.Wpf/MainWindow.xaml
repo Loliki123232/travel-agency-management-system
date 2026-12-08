@@ -1570,26 +1570,19 @@
                                                                     </Style>
                                                                 </Button.Style>
                                                             </Button>
-                                                            <Button Content="Отметить оплату" Padding="12,7" Margin="0,0,0,5"
-                                                                    Command="{Binding DataContext.MarkAdminTripPaidCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            <Button Padding="12,7" Margin="0,0,0,5"
+                                                                    Command="{Binding DataContext.UpdateAdminTripPaymentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                                     CommandParameter="{Binding}">
                                                                 <Button.Style>
                                                                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                                                                         <Setter Property="Visibility" Value="Collapsed"/>
                                                                         <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding Status}" Value="Confirmed"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
-                                                                        </Style.Triggers>
-                                                                    </Style>
-                                                                </Button.Style>
-                                                            </Button>
-                                                            <Button Content="Отменить отметку об оплате" Padding="12,7"
-                                                                    Command="{Binding DataContext.ReverseAdminTripPaymentCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                                    CommandParameter="{Binding}">
-                                                                <Button.Style>
-                                                                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Confirmed">
+                                                                                <Setter Property="Content" Value="Отметить оплату"/>
+                                                                                <Setter Property="Visibility" Value="Visible"/>
+                                                                            </DataTrigger>
                                                                             <DataTrigger Binding="{Binding Status}" Value="Paid">
+                                                                                <Setter Property="Content" Value="Отменить оплату"/>
                                                                                 <Setter Property="Visibility" Value="Visible"/>
                                                                             </DataTrigger>
                                                                         </Style.Triggers>
