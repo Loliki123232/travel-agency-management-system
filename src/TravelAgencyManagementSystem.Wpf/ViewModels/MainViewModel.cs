@@ -83,7 +83,11 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WelcomeMessage))]
+    [NotifyPropertyChangedFor(nameof(NeedsBookingProfile))]
     private ClientDto? _currentClient;
+
+    public bool NeedsBookingProfile => CurrentClient is { } client &&
+        !Customer.HasRequiredBookingDetails(client.FirstName, client.LastName, client.Phone, client.PassportNumber);
 
     [ObservableProperty]
     private bool _isAuthenticated;

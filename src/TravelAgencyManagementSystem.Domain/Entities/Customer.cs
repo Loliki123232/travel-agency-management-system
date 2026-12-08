@@ -25,7 +25,9 @@ public class Customer
 
     public bool IsAdmin { get; set; }
 
-    public bool HasBookingDetails =>
-        !string.IsNullOrWhiteSpace(FirstName) && !string.IsNullOrWhiteSpace(LastName) &&
-        !string.IsNullOrWhiteSpace(Phone) && !string.IsNullOrWhiteSpace(PassportNumber);
+    public bool HasBookingDetails => HasRequiredBookingDetails(FirstName, LastName, Phone, PassportNumber);
+
+    public static bool HasRequiredBookingDetails(string? firstName, string? lastName, string? phone, string? passportNumber) =>
+        !string.IsNullOrWhiteSpace(firstName) && !string.IsNullOrWhiteSpace(lastName) &&
+        !string.IsNullOrWhiteSpace(phone) && !string.IsNullOrWhiteSpace(passportNumber);
 }
