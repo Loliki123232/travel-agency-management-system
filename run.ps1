@@ -29,11 +29,19 @@ if ([string]::IsNullOrWhiteSpace($password) -or $password -eq 'change_this_passw
 
 $env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5432;Database=$db;Username=$user;Password=$password"
 
-$containerRunning = docker inspect --format='{{.State.Running}}' travel-agency-postgres 2>$null
-$inspectExitCode = $LASTEXITCODE
+$containerName = 'travel-agency-postgres'
+$containers = & {
+    $ErrorActionPreference = 'Continue'
+    docker ps -a --filter "name=$containerName" --format '{{.Names}} {{.State}}' 2>&1
+}
 
-if ($inspectExitCode -eq 0) {
-    if ($containerRunning -ne 'true') {
+if ($LASTEXITCODE -ne 0) {
+    throw 'Docker Engine is unavailable. Open Docker Desktop, wait for Engine running, and rerun this script.'
+}
+
+$container = $containers | Where-Object { $_ -like "$containerName *" }
+if ($container) {
+    if ($container -ne "$containerName running") {
         docker start travel-agency-postgres | Out-Null
 
         if ($LASTEXITCODE -ne 0) {
