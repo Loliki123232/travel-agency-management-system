@@ -42,7 +42,7 @@ if ($inspectExitCode -eq 0) {
     }
 }
 else {
-    docker compose up -d
+    docker compose up -d --no-recreate
 
     if ($LASTEXITCODE -ne 0) {
         throw 'Failed to start PostgreSQL using Docker Compose.'

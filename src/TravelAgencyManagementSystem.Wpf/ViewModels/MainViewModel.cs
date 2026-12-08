@@ -346,6 +346,11 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        if (CurrentClient is null || (section == "Admin" && !CurrentClient.IsAdmin))
+        {
+            return;
+        }
+
         CurrentSection = section;
 
         if (section == "Hotels")

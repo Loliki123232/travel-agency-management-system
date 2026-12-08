@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using System;
+using System.Threading.Tasks;
 using System.Windows;
 using TravelAgencyManagementSystem.Data.Context;
 using TravelAgencyManagementSystem.Data.DependencyInjection;
@@ -23,6 +24,23 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        try
+        {
+            await StartApplicationAsync();
+        }
+        catch (Exception)
+        {
+            MessageBox.Show(
+                "Не удалось запустить приложение. Проверьте PostgreSQL в Docker и строку подключения.",
+                "Ошибка запуска",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    private async Task StartApplicationAsync()
+    {
         _host = Host.CreateDefaultBuilder()
             .UseContentRoot(AppContext.BaseDirectory)
             .ConfigureServices((context, services) =>
@@ -48,36 +66,16 @@ public partial class App : Application
 
         await _host.StartAsync();
 
-        // Создаём отдельную область зависимостей
-        // для работы с базой данных.
         using (var scope = _host.Services.CreateScope())
         {
-            try
-            {
-                var dbContext = scope.ServiceProvider
-                    .GetRequiredService<TourDbContext>();
-
-                await dbContext.Database.MigrateAsync();
-                await HotelDataSeeder.SeedAsync(dbContext);
-                await TransportDataSeeder.SeedAsync(dbContext);
-            }
-            catch (Exception)
-            {
-                MessageBox.Show(
-                    "Не удалось подготовить базу данных и каталог. " +
-                    "Проверьте PostgreSQL в Docker и строку подключения.",
-                    "Ошибка подключения к базе данных",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-            }
+            var dbContext = scope.ServiceProvider.GetRequiredService<TourDbContext>();
+            await dbContext.Database.MigrateAsync();
+            await HotelDataSeeder.SeedAsync(dbContext);
+            await TransportDataSeeder.SeedAsync(dbContext);
         }
 
-        // Окно и его ViewModel используют scoped-сервисы вместе
-        // с DbContext на протяжении всего времени жизни окна.
         _windowScope = _host.Services.CreateScope();
-
-        var mainWindow = _windowScope.ServiceProvider
-            .GetRequiredService<MainWindow>();
+        var mainWindow = _windowScope.ServiceProvider.GetRequiredService<MainWindow>();
         mainWindow.Show();
     }
 
