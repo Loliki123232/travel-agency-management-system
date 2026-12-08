@@ -1411,6 +1411,7 @@
                                                             <TextBlock Text="{Binding SelectedServices}" Foreground="{StaticResource SecondaryTextBrush}" FontSize="11" TextWrapping="Wrap"/>
                                                             <TextBlock Text="Отель и услуги всего:" Foreground="{StaticResource SecondaryTextBrush}" FontSize="11" Margin="0,3,0,0"/>
                                                             <TextBlock Text="{Binding HotelPrice}" Foreground="{StaticResource SecondaryTextBrush}" FontSize="11"/>
+                                                            <Expander Header="История статусов" Margin="0,5"><ItemsControl ItemsSource="{Binding History}" ItemTemplate="{StaticResource StatusChangeTemplate}"/></Expander>
                                                             <TextBlock Text="{Binding Status}"
                                                                        Foreground="{StaticResource PrimaryBrush}"
                                                                        FontWeight="SemiBold"
@@ -1515,10 +1516,20 @@
                                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                         <StackPanel>
                                                             <TextBlock Text="{Binding FromCity}" FontWeight="SemiBold"/><TextBlock Text="{Binding ToCity}" FontWeight="SemiBold"/>
+                                                            <Expander Header="История статусов" Margin="0,5"><ItemsControl ItemsSource="{Binding History}" ItemTemplate="{StaticResource StatusChangeTemplate}"/></Expander>
                                                             <TextBlock Text="{Binding Status}" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,4,0,0"/>
                                                             <TextBlock Text="{Binding TotalPrice, StringFormat={}{0:N2} ₽}" Margin="0,3,0,0"/>
                                                         </StackPanel>
                                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                            <Button Content="Отклонить…" Margin="0,0,0,5" Padding="12,7"
+                                                                    Command="{Binding DataContext.RejectAdminTripCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}">
+                                                                <Button.Style>
+                                                                    <Style TargetType="Button">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        <Style.Triggers><DataTrigger Binding="{Binding Status}" Value="Draft"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                                                    </Style>
+                                                                </Button.Style>
+                                                            </Button>
                                                             <Button Content="Подтвердить" Padding="12,7" Margin="0,0,0,5"
                                                                     Command="{Binding DataContext.ConfirmAdminTripCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                                     CommandParameter="{Binding}"/>

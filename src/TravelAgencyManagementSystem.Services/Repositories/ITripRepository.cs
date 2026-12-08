@@ -6,7 +6,7 @@ public interface ITripRepository
 {
     Task<bool> TryChangeStatusAsync(Guid id,
         TravelAgencyManagementSystem.Domain.Enums.TripStatus expected,
-        TravelAgencyManagementSystem.Domain.Enums.TripStatus target,
+        TravelAgencyManagementSystem.Domain.Enums.TripStatus target, int actorId, string? reason,
         CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Trip>> GetAllAsync(CancellationToken cancellationToken = default);

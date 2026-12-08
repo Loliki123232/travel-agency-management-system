@@ -375,6 +375,26 @@ public class TripServiceTests
             Times.Never);
     }
 
+    [Theory]
+    [InlineData(false, "Причина", "ACCESS_DENIED")]
+    [InlineData(true, "   ", "REJECTION_REASON_REQUIRED")]
+    [InlineData(true, "Причина", null)]
+    public async Task RejectDraft_ValidatesRoleAndReason(bool isAdmin, string reason, string? error)
+    {
+        _customer.IsAdmin = isAdmin;
+        var trip = new Trip { Id = Guid.NewGuid(), CustomerId = _customer.Id, Status = TripStatus.Draft };
+        _tripRepositoryMock.Setup(r => r.GetByIdAsync(trip.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(trip);
+        _tripRepositoryMock.Setup(r => r.TryChangeStatusAsync(trip.Id, TripStatus.Draft, TripStatus.Rejected,
+            _customer.Id, reason, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var result = await _tripService.ChangeStatusAsync(trip.Id, _customer.Id, TripStatus.Rejected, reason: reason);
+
+        Assert.Equal(error, result.ErrorCode);
+        Assert.Equal(error is null, result.Success);
+        Assert.Equal(error is null ? TripStatus.Rejected : TripStatus.Draft, trip.Status);
+    }
+
     [Fact]
     public async Task CancelAsync_ExistingDraftTrip_CancelsTrip()
     {
@@ -393,7 +413,7 @@ public class TripServiceTests
             .ReturnsAsync(trip);
 
         _tripRepositoryMock
-            .Setup(repository => repository.TryChangeStatusAsync(trip.Id, TripStatus.Draft, TripStatus.Cancelled, It.IsAny<CancellationToken>()))
+            .Setup(repository => repository.TryChangeStatusAsync(trip.Id, TripStatus.Draft, TripStatus.Cancelled, It.IsAny<int>(), null, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         // Act
@@ -404,7 +424,7 @@ public class TripServiceTests
         Assert.Equal(TripStatus.Cancelled, trip.Status);
 
         _tripRepositoryMock.Verify(
-            repository => repository.TryChangeStatusAsync(trip.Id, TripStatus.Draft, TripStatus.Cancelled,
+            repository => repository.TryChangeStatusAsync(trip.Id, TripStatus.Draft, TripStatus.Cancelled, It.IsAny<int>(), null,
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -434,7 +454,7 @@ public class TripServiceTests
         Assert.Equal("TRIP_CANNOT_BE_CANCELLED", result.ErrorCode);
 
         _tripRepositoryMock.Verify(
-            repository => repository.TryChangeStatusAsync(It.IsAny<Guid>(), It.IsAny<TripStatus>(), It.IsAny<TripStatus>(),
+            repository => repository.TryChangeStatusAsync(It.IsAny<Guid>(), It.IsAny<TripStatus>(), It.IsAny<TripStatus>(), It.IsAny<int>(), null,
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }

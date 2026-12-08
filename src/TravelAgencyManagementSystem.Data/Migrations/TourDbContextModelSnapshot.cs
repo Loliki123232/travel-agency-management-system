@@ -16,7 +16,7 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261205201414_InitialCreate";
+    public override string LastMigrationId => "20261208205755_AddTripStatusHistory";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -287,6 +287,39 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("TripHotelServices");
             });
 
+        modelBuilder.Entity("TravelAgencyManagementSystem.Domain.Entities.TripStatusChange", b =>
+            {
+                var id = b.Property<long>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bigint");
+
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<int>("ActorId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("ChangedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int?>("PreviousStatus")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Reason")
+                    .HasColumnType("text");
+
+                b.Property<int>("Status")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("TripId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("Id");
+
+                b.HasIndex("TripId");
+
+                b.ToTable("TripStatusChange");
+            });
+
         modelBuilder.Entity("TravelAgencyManagementSystem.Domain.Entities.HotelService", b =>
             {
                 b.HasOne("TravelAgencyManagementSystem.Domain.Entities.Hotel", null)
@@ -313,7 +346,7 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
 
-                b.HasOne("TravelAgencyManagementSystem.Domain.Entities.Hotel", null)
+                b.HasOne("TravelAgencyManagementSystem.Domain.Entities.Hotel", "Hotel")
                     .WithMany()
                     .HasForeignKey("HotelId")
                     .OnDelete(DeleteBehavior.Restrict)
@@ -324,6 +357,8 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("TransportId")
                     .OnDelete(DeleteBehavior.Restrict)
                     .IsRequired();
+
+                b.Navigation("Hotel");
 
                 b.Navigation("Transport");
             });
@@ -347,6 +382,15 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Trip");
             });
 
+        modelBuilder.Entity("TravelAgencyManagementSystem.Domain.Entities.TripStatusChange", b =>
+            {
+                b.HasOne("TravelAgencyManagementSystem.Domain.Entities.Trip", null)
+                    .WithMany("History")
+                    .HasForeignKey("TripId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("TravelAgencyManagementSystem.Domain.Entities.Hotel", b =>
             {
                 b.Navigation("Services");
@@ -354,6 +398,8 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("TravelAgencyManagementSystem.Domain.Entities.Trip", b =>
             {
+                b.Navigation("History");
+
                 b.Navigation("SelectedServices");
             });
 #pragma warning restore 612, 618

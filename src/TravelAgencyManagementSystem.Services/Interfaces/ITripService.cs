@@ -9,8 +9,7 @@ public interface ITripService
         CancellationToken cancellationToken = default);
 
     Task<OperationResult> ChangeStatusAsync(Guid tripId, int actorId,
-        TravelAgencyManagementSystem.Domain.Enums.TripStatus target,
-        CancellationToken cancellationToken = default);
+        TravelAgencyManagementSystem.Domain.Enums.TripStatus target, CancellationToken cancellationToken = default, string? reason = null);
 
     Task<OperationResult> CancelAsync(
         Guid tripId, int actorId,

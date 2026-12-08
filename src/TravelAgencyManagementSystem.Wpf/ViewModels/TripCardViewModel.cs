@@ -8,6 +8,8 @@ public sealed class TripCardViewModel
 {
     public TripCardViewModel(Trip trip)
     {
+        StoredStatus = trip.Status;
+        History = trip.History.OrderBy(change => change.Id).ToArray();
         Id = trip.Id;
         Route = $"{trip.FromCity} — {trip.ToCity}";
         TransportName = trip.Transport?.Type switch
@@ -38,13 +40,16 @@ public sealed class TripCardViewModel
             TripStatus.Draft => "Черновик",
             TripStatus.Confirmed => "Подтверждена",
             TripStatus.Paid => "Оплачена",
+            TripStatus.Rejected => "Отклонена",
             TripStatus.Cancelled => "Отменена",
             _ => trip.Status.ToString()
         };
-        CanCancel = trip.Status is not TripStatus.Paid and not TripStatus.Cancelled;
+        CanCancel = TripStatusRules.CanTransition(trip.Status, TripStatus.Cancelled);
         CanPay = trip.Status == TripStatus.Confirmed;
     }
 
+    public TripStatus StoredStatus { get; }
+    public IReadOnlyList<TripStatusChange> History { get; }
     public Guid Id { get; }
     public string Route { get; }
     public string TransportName { get; }

@@ -3,6 +3,25 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <Application.Resources>
+        <DataTemplate x:Key="StatusChangeTemplate">
+            <StackPanel Margin="0,4">
+                <TextBlock Text="{Binding ChangedAtUtc, StringFormat={}{0:dd.MM.yyyy HH:mm} UTC}"/>
+                <TextBlock>
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Status}" Value="Draft"><Setter Property="Text" Value="Создан"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Paid"><Setter Property="Text" Value="Оплачен"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Confirmed"><Setter Property="Text" Value="Подтверждён"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Rejected"><Setter Property="Text" Value="Отклонён"/></DataTrigger>
+                                <DataTrigger Binding="{Binding Status}" Value="Cancelled"><Setter Property="Text" Value="Отменён"/></DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding Reason}" TextWrapping="Wrap"/>
+            </StackPanel>
+        </DataTemplate>
 
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
 

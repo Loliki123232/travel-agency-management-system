@@ -36,5 +36,7 @@ public class Trip
 
     public int Nights { get; set; }
 
+    public ICollection<TripStatusChange> History { get; set; } = new List<TripStatusChange>();
+
     public TripStatus Status { get; set; }
 }

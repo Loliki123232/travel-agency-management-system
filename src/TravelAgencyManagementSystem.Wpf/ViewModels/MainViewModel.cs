@@ -1,5 +1,6 @@
 
 using System.Collections.ObjectModel;
+using Microsoft.Extensions.DependencyInjection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TravelAgencyManagementSystem.Contracts.DTOs;
@@ -12,6 +13,7 @@ namespace TravelAgencyManagementSystem.Wpf.ViewModels;
 
 public partial class MainViewModel : ObservableObject
 {
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly IAuthService _authService;
     private readonly IHotelRepository _hotelRepository;
     private readonly ITransportRepository _transportRepository;
@@ -21,6 +23,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IPaymentMethodRepository _paymentMethodRepository;
 
     public MainViewModel(
+        IServiceScopeFactory scopeFactory,
         IAuthService authService,
         IHotelRepository hotelRepository,
         ITransportRepository transportRepository,
@@ -29,6 +32,7 @@ public partial class MainViewModel : ObservableObject
         IClientRepository clientRepository,
         IPaymentMethodRepository paymentMethodRepository)
     {
+        _scopeFactory = scopeFactory;
         _authService = authService;
         _hotelRepository = hotelRepository;
         _transportRepository = transportRepository;
@@ -457,6 +461,38 @@ public partial class MainViewModel : ObservableObject
     }
 
 
+    public async Task RefreshVisibleOrdersAsync()
+    {
+        var client = CurrentClient;
+        var section = CurrentSection;
+        if (client is null || section is not ("Trips" or "Admin")) return;
+
+        using var scope = _scopeFactory.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<ITripRepository>();
+        if (section == "Admin")
+        {
+            if (!client.IsAdmin) return;
+            var customers = scope.ServiceProvider.GetRequiredService<IClientRepository>();
+            if ((await customers.GetByIdAsync(client.Id))?.IsAdmin != true) return;
+        }
+        var rows = section == "Admin" ? await repository.GetAllAsync() : await repository.GetByCustomerIdAsync(client.Id);
+        if (CurrentClient != client || CurrentSection != section) return;
+        var versions = rows.Select(t => (t.Id, t.Status, t.History.Count));
+        if (section == "Admin")
+        {
+            if (versions.SequenceEqual(AdminTrips.Select(t => (t.Id, t.Status, t.History.Count)))) return;
+            AdminTrips.Clear();
+            foreach (var row in rows) AdminTrips.Add(row);
+        }
+        else
+        {
+            if (versions.SequenceEqual(Trips.Select(t => (t.Id, t.StoredStatus, t.History.Count)))) return;
+            Trips.Clear();
+            foreach (var row in rows) Trips.Add(new TripCardViewModel(row));
+            HasTrips = Trips.Count > 0;
+        }
+    }
+
     private async Task LoadTripsAsync()
     {
         if (CurrentClient is null || IsTripsLoading)
@@ -618,6 +654,32 @@ public partial class MainViewModel : ObservableObject
             AdminMessage = "Клиент удалён.";
         }
         catch { AdminMessage = "Нельзя удалить клиента, у которого есть поездки или способы оплаты."; }
+    }
+
+    [RelayCommand]
+    private async Task RejectAdminTripAsync(Trip? trip)
+    {
+        if (CurrentClient?.IsAdmin != true || trip?.Status != TripStatus.Draft) return;
+        var reason = Microsoft.VisualBasic.Interaction.InputBox(
+            $"Причина отклонения поездки {trip.FromCity} — {trip.ToCity} (до 500 символов)",
+            "Отклонить бронирование").Trim();
+        if (reason.Length == 0) return;
+        if (reason.Length > 500)
+        {
+            AdminMessage = "Сократите причину до 500 символов.";
+            return;
+        }
+        try
+        {
+            var result = await _tripService.ChangeStatusAsync(trip.Id, CurrentClient.Id,
+                TripStatus.Rejected, reason: reason);
+            await LoadAdminAsync();
+            AdminMessage = result.Success ? "Бронирование отклонено." : "Не удалось изменить статус. Проверьте актуальное состояние заказа.";
+        }
+        catch (Exception)
+        {
+            AdminMessage = "Не удалось сохранить решение. Проверьте подключение к базе.";
+        }
     }
 
     [RelayCommand]

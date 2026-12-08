@@ -1,7 +1,6 @@
 ﻿
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Testcontainers.PostgreSql;
 using TravelAgencyManagementSystem.Data.Context;
 using TravelAgencyManagementSystem.Data.DependencyInjection;
 using TravelAgencyManagementSystem.Domain.Entities;
@@ -12,22 +11,16 @@ namespace TravelAgencyManagementSystem.IntegrationTests.Repositories;
 public sealed class ClientRepositoryIntegrationTests
 {
     [Fact]
-    public async Task AddAsync_ShouldPersistCustomer_AndGetByEmailAsyncShouldReturnIt()
+    public Task AddAsync_ShouldPersistCustomer_AndGetByEmailAsyncShouldReturnIt() =>
+        PostgresTestDatabase.RunAsync(CheckPersistenceAsync);
+
+    private static async Task CheckPersistenceAsync(string connectionString)
     {
-        // Arrange: запускаем отдельную временную PostgreSQL.
-        await using var postgres = new PostgreSqlBuilder("postgres:17-bookworm")
-            .WithDatabase("TravelAgencyIntegrationTests")
-            .WithUsername("integration_user")
-            .WithPassword("integration_test_password")
-            .Build();
-
-        await postgres.StartAsync();
-
         // Регистрируем контекст и репозитории тем же способом,
         // которым они регистрируются в WPF-приложении.
         var services = new ServiceCollection();
 
-        services.AddDataServices(postgres.GetConnectionString());
+        services.AddDataServices(connectionString);
 
         await using var serviceProvider = services.BuildServiceProvider();
         using var scope = serviceProvider.CreateScope();

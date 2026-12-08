@@ -217,6 +217,13 @@ public class TripService : ITripService
 
         // 11. Сохраняем поездку.
 
+        trip.History.Add(new TripStatusChange
+        {
+            ActorId = trip.CustomerId,
+            Status = trip.Status,
+            ChangedAtUtc = DateTime.UtcNow
+        });
+
         await _tripRepository.AddAsync(
             trip,
             cancellationToken);
@@ -229,7 +236,7 @@ public class TripService : ITripService
         ChangeStatusAsync(tripId, actorId, TripStatus.Cancelled, cancellationToken);
 
     public async Task<OperationResult> ChangeStatusAsync(Guid tripId, int actorId,
-        TripStatus target, CancellationToken cancellationToken = default)
+        TripStatus target, CancellationToken cancellationToken = default, string? reason = null)
     {
         if (tripId == Guid.Empty) return new(false, "INVALID_TRIP_ID");
         var actor = await _clientRepository.GetByIdAsync(actorId, cancellationToken);
@@ -238,13 +245,18 @@ public class TripService : ITripService
         if (trip is null) return new(false, "TRIP_NOT_FOUND");
         if (!actor.IsAdmin && trip.CustomerId != actor.Id)
             return new(false, "ACCESS_DENIED");
-        if (target == TripStatus.Confirmed && !actor.IsAdmin)
+        if (target is (TripStatus.Confirmed or TripStatus.Rejected) && !actor.IsAdmin)
             return new(false, "ACCESS_DENIED");
         if (!TripStatusRules.CanTransition(trip.Status, target))
             return new(false, target == TripStatus.Cancelled
                 ? "TRIP_CANNOT_BE_CANCELLED" : "INVALID_STATUS_TRANSITION");
+        reason = reason?.Trim();
+        if (target == TripStatus.Rejected && string.IsNullOrWhiteSpace(reason))
+            return new(false, "REJECTION_REASON_REQUIRED");
+        if (reason?.Length > 500)
+            return new(false, "REASON_TOO_LONG");
         var previous = trip.Status;
-        if (!await _tripRepository.TryChangeStatusAsync(trip.Id, previous, target, cancellationToken))
+        if (!await _tripRepository.TryChangeStatusAsync(trip.Id, previous, target, actor.Id, reason, cancellationToken))
             return new(false, "STATUS_CONFLICT");
         trip.Status = target;
         return new(true, null);

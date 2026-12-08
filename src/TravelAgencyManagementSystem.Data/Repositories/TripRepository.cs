@@ -18,6 +18,7 @@ public class TripRepository : ITripRepository
     public async Task<IReadOnlyList<Trip>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         return await _context.Trips.AsNoTracking()
+            .Include(trip => trip.History.OrderBy(change => change.Id))
             .Include(trip => trip.Transport)
             .Include(trip => trip.Hotel)
             .Include(trip => trip.SelectedServices).ThenInclude(selection => selection.HotelService)
@@ -31,6 +32,7 @@ public class TripRepository : ITripRepository
     {
         return await _context.Trips
             .AsNoTracking()
+            .Include(trip => trip.History.OrderBy(change => change.Id))
             .Include(trip => trip.Transport)
             .Include(trip => trip.Hotel)
             .Include(trip => trip.SelectedServices)
@@ -46,6 +48,7 @@ public class TripRepository : ITripRepository
     {
         return await _context.Trips
             .AsNoTracking()
+            .Include(trip => trip.History.OrderBy(change => change.Id))
             .Include(trip => trip.Transport)
             .Include(trip => trip.Hotel)
             .Include(trip => trip.SelectedServices)
@@ -69,12 +72,33 @@ public class TripRepository : ITripRepository
 
     public async Task<bool> TryChangeStatusAsync(Guid id,
         TravelAgencyManagementSystem.Domain.Enums.TripStatus expected,
-        TravelAgencyManagementSystem.Domain.Enums.TripStatus target,
+        TravelAgencyManagementSystem.Domain.Enums.TripStatus target, int actorId, string? reason,
         CancellationToken cancellationToken = default)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
         var count = await _context.Trips.Where(t => t.Id == id && t.Status == expected)
             .ExecuteUpdateAsync(setters => setters.SetProperty(t => t.Status, target), cancellationToken);
-        return count == 1;
+        if (count != 1) return false;
+        var change = new TripStatusChange
+        {
+            TripId = id,
+            ActorId = actorId,
+            PreviousStatus = expected,
+            Status = target,
+            ChangedAtUtc = DateTime.UtcNow,
+            Reason = reason
+        };
+        _context.Add(change);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        finally
+        {
+            _context.Entry(change).State = EntityState.Detached;
+        }
+        return true;
     }
 
     public async Task UpdateAsync(

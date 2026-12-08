@@ -13,6 +13,7 @@ namespace TravelAgencyManagementSystem.Wpf;
 
 public partial class MainWindow : Window
 {
+    private readonly System.Windows.Threading.DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly MainViewModel _viewModel;
 
     public MainWindow(MainViewModel viewModel)
@@ -21,8 +22,29 @@ public partial class MainWindow : Window
 
         _viewModel = viewModel;
         DataContext = viewModel;
+        _refresh.Tick += RefreshOrders;
+        Loaded += (_, _) => _refresh.Start();
+        Closed += (_, _) => _refresh.Stop();
 
         _viewModel.PropertyChanged += ViewModel_PropertyChanged;
+    }
+
+    private async void RefreshOrders(object? sender, EventArgs e)
+    {
+        _refresh.Stop();
+        try
+        {
+            await _viewModel.RefreshVisibleOrdersAsync();
+        }
+        catch (Exception)
+        {
+            if (_viewModel.CurrentSection == "Admin") _viewModel.AdminMessage = "Не удалось обновить заказы.";
+            if (_viewModel.CurrentSection == "Trips") _viewModel.TripMessage = "Не удалось обновить заказы.";
+        }
+        finally
+        {
+            if (IsLoaded) _refresh.Start();
+        }
     }
 
     private void PasswordBox_OnPasswordChanged(
