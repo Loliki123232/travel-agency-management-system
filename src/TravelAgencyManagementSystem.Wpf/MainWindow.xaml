@@ -622,17 +622,60 @@
                                        FontSize="13"
                                        Margin="0,0,0,10"/>
 
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
-                                <TextBlock Text="Категория отеля:" VerticalAlignment="Center"
-                                           Foreground="{StaticResource TextBrush}" Margin="0,0,10,0"/>
-                                <ComboBox SelectedIndex="{Binding HotelStarFilter, UpdateSourceTrigger=PropertyChanged}"
-                                          Width="190" Padding="6">
-                                    <ComboBoxItem Content="Все категории"/>
-                                    <ComboBoxItem Content="★★★  3 звезды"/>
-                                    <ComboBoxItem Content="★★★★  4 звезды"/>
-                                    <ComboBoxItem Content="★★★★★  5 звёзд"/>
-                                </ComboBox>
-                            </StackPanel>
+                            <TextBlock Text="Категория отеля" FontWeight="SemiBold" Margin="0,0,0,6"/>
+                            <ListBox x:Name="HotelStarsSelector" SelectedIndex="{Binding HotelStarFilter, Mode=TwoWay}"
+                                     AutomationProperties.Name="Категория отеля"
+                                     Background="Transparent" BorderThickness="0" Margin="0,0,0,12"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Padding" Value="14,8"/>
+                                        <Setter Property="Margin" Value="0,0,6,6"/>
+                                        <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+                                        <Setter Property="Background" Value="White"/>
+                                        <Setter Property="BorderBrush" Value="#DDE5F3"/>
+                                        <Setter Property="Cursor" Value="Hand"/>
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ListBoxItem">
+                                                    <Border x:Name="Choice" Background="{TemplateBinding Background}"
+                                                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                                            Padding="{TemplateBinding Padding}" CornerRadius="10">
+                                                        <ContentPresenter/>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Choice" Property="Background" Value="#F2F6FF"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsSelected" Value="True">
+                                                            <Setter TargetName="Choice" Property="Background" Value="#E9EFFF"/>
+                                                            <Setter TargetName="Choice" Property="BorderBrush" Value="{StaticResource PrimaryBrush}"/>
+                                                            <Setter Property="Foreground" Value="{StaticResource PrimaryBrush}"/>
+                                                            <Setter Property="FontWeight" Value="SemiBold"/>
+                                                        </Trigger>
+                                                        <Trigger Property="IsKeyboardFocused" Value="True">
+                                                            <Setter TargetName="Choice" Property="BorderBrush" Value="{StaticResource PrimaryBrush}"/>
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBoxItem Content="Все категории"/>
+                                <ListBoxItem AutomationProperties.Name="3 звезды">
+                                    <TextBlock><Run Foreground="#956200" Text="★★★"/><Run Text="  3"/></TextBlock>
+                                </ListBoxItem>
+                                <ListBoxItem AutomationProperties.Name="4 звезды">
+                                    <TextBlock><Run Foreground="#956200" Text="★★★★"/><Run Text="  4"/></TextBlock>
+                                </ListBoxItem>
+                                <ListBoxItem AutomationProperties.Name="5 звёзд">
+                                    <TextBlock><Run Foreground="#956200" Text="★★★★★"/><Run Text="  5"/></TextBlock>
+                                </ListBoxItem>
+                            </ListBox>
 
                             <WrapPanel Margin="0,0,0,12">
                                 <StackPanel Width="160" Margin="0,0,8,6">
@@ -1317,82 +1360,129 @@
                         </Style>
                     </Grid.Style>
 
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <Border Background="White"
-                                CornerRadius="18"
-                                Padding="30"
-                                VerticalAlignment="Top">
-                            <StackPanel>
-                                <TextBlock Text="Личные данные"
-                                           FontSize="21"
-                                           FontWeight="Bold"
-                                           Foreground="{StaticResource TextBrush}"/>
-                                <TextBlock Text="{Binding CurrentClient.Email}"
-                                           Margin="0,6,0,20"
-                                           Foreground="{StaticResource SecondaryTextBrush}"/>
-
-                                <TextBlock Text="Имя"/>
-                                <TextBox MaxLength="100" Text="{Binding ProfileFirstName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         Margin="0,5,0,12"
-                                         MaxWidth="420"
-                                         HorizontalAlignment="Left"/>
-                                <TextBlock Text="Фамилия"/>
-                                <TextBox MaxLength="100" Text="{Binding ProfileLastName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         Margin="0,5,0,12"
-                                         MaxWidth="420"
-                                         HorizontalAlignment="Left"/>
-                                <TextBlock Text="Отчество"/>
-                                <TextBox MaxLength="100" Text="{Binding ProfileMiddleName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         Margin="0,5,0,12"
-                                         MaxWidth="420"
-                                         HorizontalAlignment="Left"/>
-                                <TextBlock Text="Телефон"/>
-                                <TextBox MaxLength="30" Text="{Binding ProfilePhone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         Margin="0,5,0,12"
-                                         MaxWidth="420"
-                                         HorizontalAlignment="Left"/>
-                                <TextBlock Text="Номер паспорта"/>
-                                <TextBox MaxLength="50" Text="{Binding ProfilePassportNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                         Margin="0,5,0,18"
-                                         MaxWidth="420"
-                                         HorizontalAlignment="Left"/>
-
-                                <Button Content="Сохранить профиль"
-                                        Command="{Binding SaveProfileCommand}"
-                                        Style="{StaticResource PrimaryButtonStyle}"
-                                        HorizontalAlignment="Left"/>
-                                <Button Content="Сменить пароль" Click="ChangePassword_OnClick"
-                                        HorizontalAlignment="Left" Padding="12,7" Margin="0,8,0,0"/>
-                                <TextBlock Text="{Binding ProfileMessage}"
-                                           Foreground="{StaticResource PrimaryBrush}"
-                                           TextWrapping="Wrap"
-                                           Margin="0,14,0,0"/>
-
-                                <Separator Margin="0,24,0,18"/>
-                                <TextBlock Text="Способы оплаты" FontSize="20" FontWeight="Bold" Foreground="{StaticResource TextBrush}"/>
-                                <TextBlock Text="Хранятся только маска карты и срок действия. Не вводите полный номер карты или CVV." TextWrapping="Wrap" Margin="0,6,0,12" Foreground="{StaticResource SecondaryTextBrush}"/>
-                                <TextBlock Text="Имя держателя" Margin="0,6,0,2"/>
-                                <TextBox MaxLength="150" Text="{Binding PaymentCardHolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="420" HorizontalAlignment="Left" Margin="0,3"/>
-                                <TextBlock Text="Последние 4 цифры карты" Margin="0,6,0,2"/>
-                                <TextBox Text="{Binding PaymentMaskedNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="260" HorizontalAlignment="Left" Margin="0,3"/>
-                                <TextBlock Text="Срок действия (ММ/ГГ)" Margin="0,6,0,2"/>
-                                <TextBox MaxLength="5" Text="{Binding PaymentExpiry, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="120" HorizontalAlignment="Left" Margin="0,3"/>
-                                <Button Content="Добавить способ оплаты" Command="{Binding AddPaymentMethodCommand}" HorizontalAlignment="Left" Padding="12,7" Margin="0,8,0,12"/>
-                                <ItemsControl ItemsSource="{Binding PaymentMethods}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <DockPanel Margin="0,4">
-                                                <TextBlock Text="{Binding MaskedCardNumber}" VerticalAlignment="Center"/>
-                                                <TextBlock Text="{Binding ExpiryDate}" Margin="12,0" VerticalAlignment="Center"/>
-                                                <Button Content="Удалить" Command="{Binding DataContext.DeletePaymentMethodCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Padding="8,4"/>
-                                            </DockPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock Text="{Binding PaymentMessage}" Margin="0,8,0,0" Foreground="{StaticResource SecondaryTextBrush}"/>
-
-                            </StackPanel>
-                        </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel MaxWidth="1020">
+                            <Border Background="#3157D5" CornerRadius="18" Padding="24" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Учётная запись" Foreground="White" FontSize="23" FontWeight="Bold"/>
+                                    <TextBlock Text="{Binding CurrentClient.Email, Mode=OneWay}" Foreground="#E0E8FF"
+                                               FontSize="14" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                    <Border Padding="12,7" CornerRadius="8" HorizontalAlignment="Left" Margin="0,14,0,0">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="#E3F7EC"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding NeedsBookingProfile}" Value="True">
+                                                        <Setter Property="Background" Value="#FFF2D6"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <TextBlock TextWrapping="Wrap" FontWeight="SemiBold">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Text" Value="Профиль готов к бронированию"/>
+                                                    <Setter Property="Foreground" Value="#126341"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding NeedsBookingProfile}" Value="True">
+                                                            <Setter Property="Text" Value="Заполните данные для бронирования"/>
+                                                            <Setter Property="Foreground" Value="#794900"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="White" CornerRadius="16" Padding="24" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Данные для бронирования" FontSize="19" FontWeight="Bold"
+                                               Foreground="{StaticResource TextBrush}" Margin="0,0,0,14"/>
+                                    <UniformGrid Columns="2">
+                                        <StackPanel Margin="0,0,7,12">
+                                            <TextBlock Text="Имя" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                            <TextBox MaxLength="100" Text="{Binding ProfileFirstName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="Имя"/>
+                                        </StackPanel>
+                                        <StackPanel Margin="7,0,0,12">
+                                            <TextBlock Text="Фамилия" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                            <TextBox MaxLength="100" Text="{Binding ProfileLastName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="Фамилия"/>
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,7,12">
+                                            <TextBlock Text="Отчество (если есть)" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                            <TextBox MaxLength="100" Text="{Binding ProfileMiddleName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="Отчество (если есть)"/>
+                                        </StackPanel>
+                                        <StackPanel Margin="7,0,0,12">
+                                            <TextBlock Text="Телефон" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                            <TextBox MaxLength="30" Text="{Binding ProfilePhone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="Телефон"/>
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,7,12">
+                                            <TextBlock Text="Номер паспорта" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                            <TextBox MaxLength="50" Text="{Binding ProfilePassportNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="Номер паспорта"/>
+                                        </StackPanel>
+                                    </UniformGrid>
+                                    <Button Content="Сохранить профиль" Command="{Binding SaveProfileCommand}"
+                                            Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+                                    <TextBlock Text="{Binding ProfileMessage}" Foreground="{StaticResource PrimaryBrush}"
+                                               TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="White" CornerRadius="16" Padding="24" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="Безопасность" FontSize="19" FontWeight="Bold" Foreground="{StaticResource TextBrush}"/>
+                                    <Button Content="Сменить пароль" Click="ChangePassword_OnClick"
+                                            HorizontalAlignment="Left" Padding="12,7" Margin="0,8,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="White" CornerRadius="16" Padding="24">
+                                <StackPanel>
+                                    <TextBlock Text="Способы оплаты" FontSize="19" FontWeight="Bold" Foreground="{StaticResource TextBrush}"/>
+                                    <TextBlock Text="Хранятся только маска карты и срок действия. Не вводите полный номер карты или CVV."
+                                               TextWrapping="Wrap" Margin="0,6,0,12" Foreground="{StaticResource SecondaryTextBrush}"/>
+                                    <UniformGrid Columns="2">
+                                        <StackPanel Margin="0,0,7,12">
+                                            <TextBlock Text="Имя держателя" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                            <TextBox MaxLength="150" Text="{Binding PaymentCardHolder, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="Имя держателя"/>
+                                        </StackPanel>
+                                        <StackPanel Margin="7,0,0,12">
+                                            <TextBlock Text="Последние 4 цифры карты" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                            <TextBox MaxLength="0" Text="{Binding PaymentMaskedNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="Последние 4 цифры карты"/>
+                                        </StackPanel>
+                                        <StackPanel Margin="0,0,7,12">
+                                            <TextBlock Text="Срок действия (ММ/ГГ)" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                                            <TextBox MaxLength="5" Text="{Binding PaymentExpiry, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                     AutomationProperties.Name="Срок действия (ММ/ГГ)"/>
+                                        </StackPanel>
+                                    </UniformGrid>
+                                    <Button Content="Добавить способ оплаты" Command="{Binding AddPaymentMethodCommand}"
+                                            HorizontalAlignment="Left" Padding="12,7" Margin="0,0,0,12"/>
+                                    <ItemsControl ItemsSource="{Binding PaymentMethods}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="#F4F7FC" CornerRadius="8" Padding="10" Margin="0,0,0,6">
+                                                    <DockPanel>
+                                                        <Button DockPanel.Dock="Right" Content="Удалить"
+                                                                Command="{Binding DataContext.DeletePaymentMethodCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                CommandParameter="{Binding}" Padding="8,4"/>
+                                                        <TextBlock Text="{Binding MaskedCardNumber}" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding ExpiryDate}" Margin="12,0" VerticalAlignment="Center"/>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding PaymentMessage}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                               Foreground="{StaticResource SecondaryTextBrush}"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                     </ScrollViewer>
                 </Grid>
 
