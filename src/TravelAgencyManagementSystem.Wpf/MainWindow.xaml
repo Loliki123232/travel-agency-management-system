@@ -1508,7 +1508,8 @@
                             </Border>
                             <Border Background="White" CornerRadius="16" Padding="22" Margin="0,0,0,16">
                                 <StackPanel>
-                                    <TextBlock Text="Бронирования" FontSize="18" FontWeight="Bold" Margin="0,0,0,12"/>
+                                    <TextBlock Text="Бронирования" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
+                                    <TextBlock Text="Подтвердить или отклонить можно черновик. Отметить оплату можно после подтверждения." TextWrapping="Wrap" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,12"/>
                                     <WrapPanel Margin="0,0,0,12">
                                         <Button Content="Экспорт всех поездок CSV" Click="ExportAdminTripsCsvButton_OnClick" Padding="10,6" Margin="0,0,8,0"/>
                                         <Button Content="Экспорт всех поездок Excel" Click="ExportAdminTripsExcelButton_OnClick" Padding="10,6"/>
@@ -1522,7 +1523,31 @@
                                                         <StackPanel>
                                                             <TextBlock Text="{Binding FromCity}" FontWeight="SemiBold"/><TextBlock Text="{Binding ToCity}" FontWeight="SemiBold"/>
                                                             <Expander Header="История статусов" Margin="0,5"><ItemsControl ItemsSource="{Binding History}" ItemTemplate="{StaticResource StatusChangeTemplate}"/></Expander>
-                                                            <TextBlock Text="{Binding Status}" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,4,0,0"/>
+                                                            <TextBlock Foreground="{StaticResource SecondaryTextBrush}" Margin="0,4,0,0">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Draft"><Setter Property="Text" Value="Черновик"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Confirmed"><Setter Property="Text" Value="Подтверждена"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Paid"><Setter Property="Text" Value="Оплачена"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Cancelled"><Setter Property="Text" Value="Отменена"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Rejected"><Setter Property="Text" Value="Отклонена"/></DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                            <TextBlock Text="Заказ закрыт. Изменение статуса недоступно." TextWrapping="Wrap" Foreground="{StaticResource SecondaryTextBrush}">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Cancelled"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Paid"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Rejected"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
                                                             <TextBlock Text="{Binding TotalPrice, StringFormat={}{0:N2} ₽}" Margin="0,3,0,0"/>
                                                         </StackPanel>
                                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -1540,9 +1565,9 @@
                                                                     CommandParameter="{Binding}">
                                                                 <Button.Style>
                                                                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                                        <Setter Property="IsEnabled" Value="False"/>
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
                                                                         <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding Status}" Value="Draft"><Setter Property="IsEnabled" Value="True"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Draft"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                                                                         </Style.Triggers>
                                                                     </Style>
                                                                 </Button.Style>
@@ -1552,9 +1577,9 @@
                                                                     CommandParameter="{Binding}">
                                                                 <Button.Style>
                                                                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                                        <Setter Property="IsEnabled" Value="False"/>
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
                                                                         <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding Status}" Value="Confirmed"><Setter Property="IsEnabled" Value="True"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Confirmed"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                                                                         </Style.Triggers>
                                                                     </Style>
                                                                 </Button.Style>
@@ -1564,10 +1589,10 @@
                                                                     CommandParameter="{Binding}">
                                                                 <Button.Style>
                                                                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                                                        <Setter Property="IsEnabled" Value="False"/>
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
                                                                         <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding Status}" Value="Draft"><Setter Property="IsEnabled" Value="True"/></DataTrigger>
-                                                                            <DataTrigger Binding="{Binding Status}" Value="Confirmed"><Setter Property="IsEnabled" Value="True"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Draft"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="Confirmed"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                                                                         </Style.Triggers>
                                                                     </Style>
                                                                 </Button.Style>
