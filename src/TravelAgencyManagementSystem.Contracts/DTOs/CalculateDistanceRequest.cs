@@ -2,5 +2,6 @@
 
 public record CalculateDistanceRequest(
     string FromCity,
-    string ToCity
+    string ToCity,
+    bool UseRoadNetwork = true
 );

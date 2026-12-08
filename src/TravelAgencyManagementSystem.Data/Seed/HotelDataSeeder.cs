@@ -24,6 +24,7 @@ public static class HotelDataSeeder
             {
                 Id = Guid.NewGuid(),
                 Name = "Grand Moscow Hotel",
+                City = "Москва",
                 Category = HotelCategory.FiveStars,
                 BasePricePerNight = 12500m,
                 Services =
@@ -56,6 +57,7 @@ public static class HotelDataSeeder
             {
                 Id = Guid.NewGuid(),
                 Name = "Nevsky Palace",
+                City = "Санкт-Петербург",
                 Category = HotelCategory.FiveStars,
                 BasePricePerNight = 11000m,
                 Services =
@@ -81,6 +83,7 @@ public static class HotelDataSeeder
             {
                 Id = Guid.NewGuid(),
                 Name = "Kazan Riviera",
+                City = "Казань",
                 Category = HotelCategory.FourStars,
                 BasePricePerNight = 7500m,
                 Services =
@@ -113,6 +116,7 @@ public static class HotelDataSeeder
             {
                 Id = Guid.NewGuid(),
                 Name = "Sochi Sea Resort",
+                City = "Сочи",
                 Category = HotelCategory.FourStars,
                 BasePricePerNight = 8200m,
                 Services =
@@ -138,6 +142,7 @@ public static class HotelDataSeeder
             {
                 Id = Guid.NewGuid(),
                 Name = "Baikal Comfort",
+                City = "Иркутск",
                 Category = HotelCategory.ThreeStars,
                 BasePricePerNight = 4200m,
                 Services =
@@ -163,6 +168,7 @@ public static class HotelDataSeeder
             {
                 Id = Guid.NewGuid(),
                 Name = "Golden Ring Inn",
+                City = "Владимир",
                 Category = HotelCategory.ThreeStars,
                 BasePricePerNight = 3800m,
                 Services =

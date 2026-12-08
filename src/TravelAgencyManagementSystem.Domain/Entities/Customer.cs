@@ -24,4 +24,8 @@ public class Customer
     public int PasswordResetAttempts { get; set; }
 
     public bool IsAdmin { get; set; }
+
+    public bool HasBookingDetails =>
+        !string.IsNullOrWhiteSpace(FirstName) && !string.IsNullOrWhiteSpace(LastName) &&
+        !string.IsNullOrWhiteSpace(Phone) && !string.IsNullOrWhiteSpace(PassportNumber);
 }

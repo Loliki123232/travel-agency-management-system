@@ -78,8 +78,10 @@ public class DistanceServiceTests
         Assert.Single(factory.Requests);
     }
 
-    [Fact]
-    public async Task GetDistanceKmAsync_ValidCities_ReturnsRouteDistance()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task GetDistanceKmAsync_ValidCities_ReturnsSelectedDistance(bool useRoadNetwork)
     {
         // Arrange
         var factory = new FakeHttpClientFactory((uri, _) =>
@@ -135,22 +137,25 @@ public class DistanceServiceTests
 
         var service = new DistanceService(factory);
 
-        var request = new CalculateDistanceRequest("Berlin", "Paris");
+        var request = new CalculateDistanceRequest("Berlin", "Paris", useRoadNetwork);
 
         // Act
         var result = await service.GetDistanceKmAsync(request);
 
         // Assert
         Assert.True(result.Success);
-        Assert.Equal(1050.5, result.DistanceKm);
         Assert.Null(result.ErrorCode);
-
-        Assert.Equal(3, factory.Requests.Count);
-
-        Assert.Contains(
-            factory.Requests,
-            request => request.UserAgent.Contains(
-                "TravelAgencyManagementSystem/1.0"));
+        if (useRoadNetwork)
+        {
+            Assert.Equal(1050.5, result.DistanceKm);
+            Assert.Equal(3, factory.Requests.Count);
+            Assert.Contains(factory.Requests, request => request.UserAgent.Contains("TravelAgencyManagementSystem/1.0"));
+        }
+        else
+        {
+            Assert.InRange(result.DistanceKm!.Value, 870, 885);
+            Assert.Equal(2, factory.Requests.Count);
+        }
     }
 
     private static HttpResponseMessage JsonResponse(string json)

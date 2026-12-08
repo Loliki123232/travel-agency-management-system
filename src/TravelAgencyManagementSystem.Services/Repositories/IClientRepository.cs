@@ -32,5 +32,7 @@ public interface IClientRepository
     Task<bool> TryCompletePasswordResetAsync(int id, string resetHash, string newPasswordHash, DateTime nowUtc,
         CancellationToken cancellationToken);
 
+    Task<bool> TrySetAdminRoleAsync(int actorId, int targetId, bool isAdmin, CancellationToken cancellationToken = default);
+
     Task DeleteAsync(int id, CancellationToken cancellationToken = default);
 }

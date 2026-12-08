@@ -42,6 +42,12 @@ public partial class MainViewModel : ObservableObject
         _tripRepository = tripRepository;
         _clientRepository = clientRepository;
         _paymentMethodRepository = paymentMethodRepository;
+        AdminClients.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(VisibleAdminClients));
+            OnPropertyChanged(nameof(VisibleAdminTrips));
+        };
+        AdminTrips.CollectionChanged += (_, _) => OnPropertyChanged(nameof(VisibleAdminTrips));
     }
 
     [ObservableProperty]
@@ -97,6 +103,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedHotel))]
+    [NotifyPropertyChangedFor(nameof(VisibleTransports))]
     private HotelCardViewModel? _selectedHotel;
 
     public ObservableCollection<HotelCardViewModel> Hotels { get; } = [];
@@ -105,13 +112,35 @@ public partial class MainViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(VisibleHotels))]
     private int _hotelStarFilter;
 
-    public IEnumerable<HotelCardViewModel> VisibleHotels => HotelStarFilter switch
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleHotels))]
+    private string _hotelCityFilter = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleHotels))]
+    private string _hotelServiceFilter = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleHotels))]
+    private string _hotelMaxPrice = string.Empty;
+
+    public IEnumerable<HotelCardViewModel> VisibleHotels
     {
-        1 => Hotels.Where(hotel => hotel.Stars == 3),
-        2 => Hotels.Where(hotel => hotel.Stars == 4),
-        3 => Hotels.Where(hotel => hotel.Stars == 5),
-        _ => Hotels
-    };
+        get
+        {
+            var maxPrice = decimal.MaxValue;
+            if (!string.IsNullOrWhiteSpace(HotelMaxPrice) &&
+                (!decimal.TryParse(HotelMaxPrice, out maxPrice) || maxPrice < 0))
+                return [];
+            return Hotels.Where(hotel =>
+                (HotelStarFilter <= 0 || hotel.Stars == HotelStarFilter + 2) &&
+                (SelectedTransport is null || Hotel.MatchesCity(hotel.City, SelectedTransport.ArrivalCity)) &&
+                MatchesCatalogFilter(hotel.City, HotelCityFilter) &&
+                (string.IsNullOrWhiteSpace(HotelServiceFilter) ||
+                    hotel.ServiceDetails.Any(service => MatchesCatalogFilter(service.Name, HotelServiceFilter))) &&
+                hotel.NightlyRate <= maxPrice);
+        }
+    }
 
     public bool HasSelectedHotel => SelectedHotel is not null;
 
@@ -125,9 +154,37 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedTransport))]
+    [NotifyPropertyChangedFor(nameof(VisibleHotels))]
     private TransportCardViewModel? _selectedTransport;
 
     public ObservableCollection<TransportCardViewModel> Transports { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleTransports))]
+    private int _transportTypeFilter;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleTransports))]
+    private string _transportDepartureCityFilter = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleTransports))]
+    private string _transportArrivalCityFilter = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleTransports))]
+    private DateTime? _departureDayFilter;
+
+    public IEnumerable<TransportCardViewModel> VisibleTransports => Transports.Where(transport =>
+        (TransportTypeFilter <= 0 || (int)transport.Type == TransportTypeFilter - 1) &&
+        (SelectedHotel is null || Hotel.MatchesCity(SelectedHotel.City, transport.ArrivalCity)) &&
+        MatchesCatalogFilter(transport.DepartureCity, TransportDepartureCityFilter) &&
+        MatchesCatalogFilter(transport.ArrivalCity, TransportArrivalCityFilter) &&
+        (DepartureDayFilter is null || transport.DepartureDate.ToLocalTime().Date == DepartureDayFilter.Value.Date));
+
+    private static bool MatchesCatalogFilter(string? value, string filter) =>
+        string.IsNullOrWhiteSpace(filter) ||
+        value?.Contains(filter.Trim(), StringComparison.CurrentCultureIgnoreCase) == true;
 
     public bool HasSelectedTransport => SelectedTransport is not null;
 
@@ -173,6 +230,15 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _adminHotelName = string.Empty;
+
+    [ObservableProperty]
+    private string _adminHotelCity = string.Empty;
+
+    [ObservableProperty]
+    private string _adminHotelAddress = string.Empty;
+
+    [ObservableProperty]
+    private string _adminHotelDescription = string.Empty;
 
     [ObservableProperty]
     private string _adminHotelStars = "3";
@@ -345,6 +411,12 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    private void ClearHotelSelection() => SelectedHotel = null;
+
+    [RelayCommand]
+    private void ClearTransportSelection() => SelectedTransport = null;
+
     // Навигация по разделам
 
     [RelayCommand]
@@ -450,6 +522,7 @@ public partial class MainViewModel : ObservableObject
                 Transports.Add(new TransportCardViewModel(transport));
             }
 
+            OnPropertyChanged(nameof(VisibleTransports));
             TransportCatalogMessage = Transports.Count == 0
                 ? "Доступных рейсов пока нет."
                 : $"Найдено рейсов: {Transports.Count}";
@@ -587,7 +660,7 @@ public partial class MainViewModel : ObservableObject
 
     private async Task LoadAdminAsync()
     {
-        if (CurrentClient?.IsAdmin != true)
+        if (!await HasAdministratorAccessAsync())
         {
             CurrentSection = "Home";
             AdminMessage = "Доступ разрешён только администраторам.";
@@ -599,6 +672,7 @@ public partial class MainViewModel : ObservableObject
             var clients = await _clientRepository.GetAllAsync();
             var trips = await _tripRepository.GetAllAsync();
             var hotels = await _hotelRepository.GetAllAsync();
+            var transports = await _transportRepository.FindAsync();
 
             AdminClients.Clear();
             foreach (var client in clients) AdminClients.Add(client);
@@ -607,11 +681,28 @@ public partial class MainViewModel : ObservableObject
             foreach (var trip in trips) AdminTrips.Add(trip);
             AdminHotels.Clear();
             foreach (var hotel in hotels) AdminHotels.Add(hotel);
+            AdminTransports.Clear();
+            foreach (var transport in transports) AdminTransports.Add(transport);
             AdminMessage = $"Клиентов: {AdminClients.Count}; поездок: {AdminTrips.Count}; отелей: {AdminHotels.Count}.";
         }
         catch
         {
             AdminMessage = "Не удалось загрузить данные. Проверьте подключение к PostgreSQL.";
+        }
+    }
+
+    private async Task<bool> HasAdministratorAccessAsync()
+    {
+        if (CurrentClient is not { IsAdmin: true } actor) return false;
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var clients = scope.ServiceProvider.GetRequiredService<IClientRepository>();
+            return (await clients.GetByIdAsync(actor.Id))?.IsAdmin == true && CurrentClient?.Id == actor.Id;
+        }
+        catch (Exception)
+        {
+            return false;
         }
     }
 
@@ -628,7 +719,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task SaveAdminClientAsync()
     {
-        if (CurrentClient?.IsAdmin != true || SelectedAdminClient is null) return;
+        if (SelectedAdminClient is null || !await HasAdministratorAccessAsync()) return;
         if (string.IsNullOrWhiteSpace(AdminClientFirstName) || string.IsNullOrWhiteSpace(AdminClientLastName))
         {
             AdminMessage = "Имя и фамилия клиента обязательны.";
@@ -651,8 +742,9 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task DeleteAdminClientAsync(Customer? customer)
     {
-        if (CurrentClient?.IsAdmin != true || customer is null) return;
-        if (customer.Id == CurrentClient.Id)
+        var actor = CurrentClient;
+        if (actor is null || customer is null || !await HasAdministratorAccessAsync()) return;
+        if (customer.Id == actor.Id)
         {
             AdminMessage = "Нельзя удалить текущую учётную запись администратора.";
             return;
@@ -665,6 +757,32 @@ public partial class MainViewModel : ObservableObject
             AdminMessage = "Клиент удалён.";
         }
         catch { AdminMessage = "Нельзя удалить клиента, у которого есть поездки или способы оплаты."; }
+    }
+
+    [RelayCommand]
+    private async Task RejectAdminTripAsync(Trip? trip)
+    {
+        if (CurrentClient is not { IsAdmin: true } actor || trip?.Status != TripStatus.Draft) return;
+        var reason = Microsoft.VisualBasic.Interaction.InputBox(
+            $"Укажите причину отклонения поездки {trip.FromCity} — {trip.ToCity} (до 500 символов).",
+            "Отклонение брони").Trim();
+        if (reason.Length == 0) return;
+        if (reason.Length > 500)
+        {
+            AdminMessage = "Сократите комментарий до 500 символов.";
+            return;
+        }
+
+        try
+        {
+            var result = await _tripService.ChangeStatusAsync(trip.Id, actor.Id, TripStatus.Rejected, reason: reason);
+            await LoadAdminAsync();
+            AdminMessage = result.Success ? "Заказ отклонён." : "Не удалось отклонить заказ. Проверьте текущий статус.";
+        }
+        catch (Exception)
+        {
+            AdminMessage = "Не удалось отклонить заказ.";
+        }
     }
 
     private async Task ConfirmAdminTripAsync(Trip? trip)
@@ -691,13 +809,13 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task SaveAdminHotelAsync()
     {
-        if (CurrentClient?.IsAdmin != true) return;
-        if (string.IsNullOrWhiteSpace(AdminHotelName) ||
+        if (!await HasAdministratorAccessAsync()) return;
+        if (string.IsNullOrWhiteSpace(AdminHotelName) || string.IsNullOrWhiteSpace(AdminHotelCity) ||
             !int.TryParse(AdminHotelStars, out var stars) || stars is < 3 or > 5 ||
             !decimal.TryParse(AdminHotelPrice, System.Globalization.NumberStyles.Number,
                 System.Globalization.CultureInfo.CurrentCulture, out var price) || price <= 0)
         {
-            AdminMessage = "Укажите название, категорию 3–5 звёзд и положительную цену за ночь.";
+            AdminMessage = "Укажите название, город, категорию 3–5 звёзд и положительную цену за ночь.";
             return;
         }
 
@@ -714,7 +832,8 @@ public partial class MainViewModel : ObservableObject
                 await _hotelRepository.AddAsync(new Hotel
                 {
                     Id = Guid.NewGuid(), Name = AdminHotelName.Trim(),
-                    Category = category, BasePricePerNight = price
+                    City = AdminHotelCity.Trim(), Address = AdminHotelAddress.Trim(),
+                    Description = AdminHotelDescription.Trim(), Category = category, BasePricePerNight = price
                 });
                 AdminMessage = "Отель добавлен.";
             }
@@ -723,6 +842,9 @@ public partial class MainViewModel : ObservableObject
                 var hotel = await _hotelRepository.GetWithServicesAsync(SelectedAdminHotel.Id);
                 if (hotel is null) { AdminMessage = "Отель не найден."; return; }
                 hotel.Name = AdminHotelName.Trim();
+                hotel.City = AdminHotelCity.Trim();
+                hotel.Address = AdminHotelAddress.Trim();
+                hotel.Description = AdminHotelDescription.Trim();
                 hotel.Category = category;
                 hotel.BasePricePerNight = price;
                 await _hotelRepository.UpdateAsync(hotel);
@@ -730,17 +852,38 @@ public partial class MainViewModel : ObservableObject
             }
             SelectedAdminHotel = null;
             AdminHotelName = string.Empty;
+            AdminHotelCity = string.Empty;
+            AdminHotelAddress = string.Empty;
+            AdminHotelDescription = string.Empty;
+            Hotels.Clear();
             await LoadAdminAsync();
         }
         catch { AdminMessage = "Не удалось сохранить отель. Возможно, он уже используется в поездках."; }
     }
 
     [RelayCommand]
-    private void SelectAdminHotel(Hotel? hotel)
+    private void ClearAdminHotel()
     {
-        SelectedAdminHotel = hotel;
+        SelectedAdminHotel = null;
+        AdminHotelName = string.Empty;
+        AdminHotelCity = string.Empty;
+        AdminHotelAddress = string.Empty;
+        AdminHotelDescription = string.Empty;
+        AdminHotelStars = "3";
+        AdminHotelPrice = "100";
+    }
+
+    partial void OnSelectedAdminHotelChanged(Hotel? value)
+    {
+        var hotel = value;
+        AdminHotelServices.Clear();
+        ClearAdminHotelService();
         if (hotel is null) return;
+        foreach (var service in hotel.Services) AdminHotelServices.Add(service);
         AdminHotelName = hotel.Name;
+        AdminHotelCity = hotel.City ?? string.Empty;
+        AdminHotelAddress = hotel.Address ?? string.Empty;
+        AdminHotelDescription = hotel.Description ?? string.Empty;
         AdminHotelStars = hotel.Category switch
         {
             HotelCategory.ThreeStars => "3",
@@ -753,10 +896,11 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task DeleteAdminHotelAsync(Hotel? hotel)
     {
-        if (CurrentClient?.IsAdmin != true || hotel is null) return;
+        if (hotel is null || !await HasAdministratorAccessAsync()) return;
         try
         {
             await _hotelRepository.DeleteAsync(hotel.Id);
+            Hotels.Clear();
             SelectedAdminHotel = null;
             await LoadAdminAsync();
             AdminMessage = "Отель удалён.";
@@ -810,15 +954,28 @@ public partial class MainViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var result = await _tripService.CreateAsync(request);
+            var result = await _tripService.CreateAsync(request, quote =>
+                CurrentClient?.Id == request.ClientId && System.Windows.MessageBox.Show(
+                    System.Windows.Application.Current.MainWindow,
+                    $"{request.FromCity} — {request.ToCity}\n" +
+                    $"{request.DepartureDate.ToLocalTime():dd.MM.yyyy}, {quote.Nights} ночей\n\n" +
+                    $"Транспорт: {quote.Transport:N2} ₽\nПроживание: {quote.Accommodation:N2} ₽\n" +
+                    $"Дополнительные услуги: {quote.Services:N2} ₽\nИтого: {quote.Total:N2} ₽\n" +
+                    (quote.IsTransportDistanceEstimated ? "\nРасстояние рассчитано по прямой.\n" : string.Empty) +
+                    "\nОформить заказ?",
+                    "Подтверждение брони", System.Windows.MessageBoxButton.YesNo,
+                    System.Windows.MessageBoxImage.Question) == System.Windows.MessageBoxResult.Yes);
+            if (result.ErrorCode == "BOOKING_NOT_CONFIRMED") return;
             if (!result.Success)
             {
                 var message = result.ErrorCode switch
                 {
                     "INVALID_DEPARTURE_DATE" => "Дата отправления уже прошла.",
                     "INVALID_NIGHTS" => "Количество ночей должно быть от 1 до 60.",
+                    "PROFILE_INCOMPLETE" => "Перед бронированием заполните имя, фамилию, телефон и паспортные данные в профиле.",
+                    "HOTEL_DESTINATION_MISMATCH" => "Выберите отель в городе прибытия рейса.",
                     "CLIENT_NOT_FOUND" => "Профиль клиента не найден.",
-                    "TRANSPORT_NOT_FOUND" => "Выбранный транспорт больше недоступен.",
+                    "TRANSPORT_NOT_FOUND" or "TRANSPORT_UNAVAILABLE" => "Выбранный транспорт больше недоступен.",
                     "HOTEL_NOT_FOUND" => "Выбранный отель больше недоступен.",
                     "FROM_CITY_NOT_FOUND" => "Не удалось найти город отправления.",
                     "TO_CITY_NOT_FOUND" => "Не удалось найти город назначения.",
@@ -892,7 +1049,14 @@ public partial class MainViewModel : ObservableObject
 
             // Учебная имитация оплаты: банковский платёж не выполняется.
             var result = await _tripService.ChangeStatusAsync(trip.Id, CurrentClient.Id, TripStatus.PaymentPending);
-            if (!result.Success) { SetTripMessage($"Операция отклонена: {result.ErrorCode}", true); await LoadTripsAsync(); return; }
+            if (!result.Success)
+            {
+                SetTripMessage(result.ErrorCode == "PROFILE_INCOMPLETE"
+                    ? "Перед оплатой заполните имя, фамилию, телефон и паспортные данные в профиле."
+                    : $"Операция отклонена: {result.ErrorCode}", true);
+                await LoadTripsAsync();
+                return;
+            }
             SetTripMessage("Оплата отправлена на подтверждение администратора (учебный режим).", false);
             await LoadTripsAsync();
         }
@@ -931,7 +1095,9 @@ public partial class MainViewModel : ObservableObject
                 : await _tripService.ChangeStatusAsync(trip.Id, actor.Id, TripStatus.Paid);
             await LoadAdminAsync();
             AdminMessage = !result.Success
-                ? "Не удалось изменить оплату. Проверьте текущий статус заказа."
+                ? result.ErrorCode == "PROFILE_INCOMPLETE"
+                    ? "Клиенту нужно заполнить профиль перед подтверждением оплаты."
+                    : "Не удалось изменить оплату. Проверьте текущий статус заказа."
                 : reversePayment
                     ? "Оплата отменена. Заказ снова подтверждён."
                     : "Бронирование отмечено как оплаченное (учебная операция).";
@@ -1011,10 +1177,10 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(ProfileFirstName) ||
-            string.IsNullOrWhiteSpace(ProfileLastName))
+        if (string.IsNullOrWhiteSpace(ProfileFirstName) || string.IsNullOrWhiteSpace(ProfileLastName) ||
+            string.IsNullOrWhiteSpace(ProfilePhone) || string.IsNullOrWhiteSpace(ProfilePassportNumber))
         {
-            ProfileMessage = "Укажите имя и фамилию.";
+            ProfileMessage = "Укажите имя, фамилию, телефон и паспортные данные.";
             return;
         }
 
@@ -1072,6 +1238,8 @@ public partial class MainViewModel : ObservableObject
         AdminClients.Clear();
         AdminTrips.Clear();
         AdminHotels.Clear();
+        AdminTransports.Clear();
+        ClearAdminTransport();
         SelectedAdminHotel = null;
         SelectedAdminClient = null;
         AdminMessage = string.Empty;

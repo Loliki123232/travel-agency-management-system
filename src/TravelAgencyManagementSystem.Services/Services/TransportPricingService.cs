@@ -5,6 +5,16 @@ namespace TravelAgencyManagementSystem.Services.Services;
 
 public class TransportPricingService : ITransportPricingService
 {
+    public decimal CalculateAtRate(decimal pricePerKilometer, double distanceKm)
+    {
+        if (pricePerKilometer <= 0)
+            throw new ArgumentOutOfRangeException(nameof(pricePerKilometer));
+        if (!double.IsFinite(distanceKm) || distanceKm <= 0 || distanceKm > (double)decimal.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(distanceKm));
+
+        return decimal.Round(pricePerKilometer * Convert.ToDecimal(distanceKm), 2, MidpointRounding.AwayFromZero);
+    }
+
     public decimal Calculate(
         TransportType transportType,
         double distanceKm)

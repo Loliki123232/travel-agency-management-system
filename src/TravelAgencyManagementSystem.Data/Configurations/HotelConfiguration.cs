@@ -16,6 +16,10 @@ public class HotelConfiguration : IEntityTypeConfiguration<Hotel>
             .IsRequired()
             .HasMaxLength(200);
 
+        builder.Property(hotel => hotel.City).HasMaxLength(100);
+        builder.Property(hotel => hotel.Address).HasMaxLength(250);
+        builder.Property(hotel => hotel.Description).HasMaxLength(2000);
+
         builder.Property(hotel => hotel.Category)
             .IsRequired()
             .HasConversion<string>()

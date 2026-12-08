@@ -16,7 +16,7 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208221312_AddPasswordRecovery";
+    public override string LastMigrationId => "20261208222552_AddTransportRouteDistance";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -98,6 +98,10 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
 
+                b.Property<string>("Address")
+                    .HasMaxLength(250)
+                    .HasColumnType("character varying(250)");
+
                 b.Property<decimal>("BasePricePerNight")
                     .HasPrecision(10, 2)
                     .HasColumnType("numeric(10,2)");
@@ -106,6 +110,14 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(20)
                     .HasColumnType("character varying(20)");
+
+                b.Property<string>("City")
+                    .HasMaxLength(100)
+                    .HasColumnType("character varying(100)");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(2000)
+                    .HasColumnType("character varying(2000)");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -205,6 +217,9 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
                 b.Property<decimal>("PricePerKilometer")
                     .HasPrecision(10, 2)
                     .HasColumnType("numeric(10,2)");
+
+                b.Property<double?>("RouteDistanceKm")
+                    .HasColumnType("double precision");
 
                 b.Property<string>("Type")
                     .IsRequired()

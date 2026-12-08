@@ -614,7 +614,43 @@
                                 </ComboBox>
                             </StackPanel>
 
-                            <ItemsControl ItemsSource="{Binding VisibleHotels}">
+                            <WrapPanel Margin="0,0,0,12">
+                                <StackPanel Width="160" Margin="0,0,8,6">
+                                    <TextBlock Text="Город"/>
+                                    <TextBox Text="{Binding HotelCityFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"/>
+                                </StackPanel>
+                                <StackPanel Width="160" Margin="0,0,8,6">
+                                    <TextBlock Text="Цена за ночь до, ₽"/>
+                                    <TextBox Text="{Binding HotelMaxPrice, UpdateSourceTrigger=PropertyChanged}" MaxLength="16"/>
+                                </StackPanel>
+                                <StackPanel Width="160" Margin="0,0,8,6">
+                                    <TextBlock Text="Название услуги"/>
+                                    <TextBox Text="{Binding HotelServiceFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="150"/>
+                                </StackPanel>
+                            </WrapPanel>
+                            <StackPanel Margin="0,0,0,10"
+                                        Visibility="{Binding HasSelectedTransport, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="{Binding SelectedTransport.ArrivalCity, Mode=OneWay, StringFormat='Отели в городе прибытия: {0}'}" TextWrapping="Wrap"/>
+                                <Button Content="Сбросить выбор рейса" Command="{Binding ClearTransportSelectionCommand}" Style="{StaticResource LinkButtonStyle}"
+                                        HorizontalAlignment="Left"/>
+                            </StackPanel>
+                            <TextBlock Text="По текущим условиям нет подходящих отелей." TextWrapping="Wrap" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,6,0,10">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding HasItems, ElementName=HotelsResults}" Value="False"/>
+                                                    <Condition Binding="{Binding IsHotelsLoading}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ItemsControl x:Name="HotelsResults" ItemsSource="{Binding VisibleHotels}">
 
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -809,6 +845,10 @@
                                                    FontWeight="SemiBold"/>
                                     </Border>
 
+                                    <TextBlock Text="{Binding SelectedHotel.City, Mode=OneWay}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                    <TextBlock Text="{Binding SelectedHotel.Address, Mode=OneWay}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding SelectedHotel.Description, Mode=OneWay}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+
                                     <TextBlock Text="Стоимость проживания"
                                                Foreground="{StaticResource SecondaryTextBrush}"
                                                FontSize="12"
@@ -923,7 +963,53 @@
                                        FontSize="13"
                                        Margin="0,0,0,18"/>
 
-                            <ItemsControl ItemsSource="{Binding Transports}">
+                            <WrapPanel Margin="0,0,0,12">
+                                <StackPanel Width="150" Margin="0,0,8,6">
+                                    <TextBlock Text="Тип транспорта"/>
+                                    <ComboBox SelectedIndex="{Binding TransportTypeFilter}">
+                                        <ComboBoxItem Content="Все типы"/>
+                                        <ComboBoxItem Content="Самолёт"/>
+                                        <ComboBoxItem Content="Поезд"/>
+                                        <ComboBoxItem Content="Автобус"/>
+                                        <ComboBoxItem Content="Корабль"/>
+                                    </ComboBox>
+                                </StackPanel>
+                                <StackPanel Width="150" Margin="0,0,8,6">
+                                    <TextBlock Text="Откуда"/>
+                                    <TextBox Text="{Binding TransportDepartureCityFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"/>
+                                </StackPanel>
+                                <StackPanel Width="150" Margin="0,0,8,6">
+                                    <TextBlock Text="Куда"/>
+                                    <TextBox Text="{Binding TransportArrivalCityFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"/>
+                                </StackPanel>
+                                <StackPanel Width="150" Margin="0,0,8,6">
+                                    <TextBlock Text="Дата отправления"/>
+                                    <DatePicker SelectedDate="{Binding DepartureDayFilter, Mode=TwoWay}"/>
+                                </StackPanel>
+                            </WrapPanel>
+                            <StackPanel Margin="0,0,0,10"
+                                        Visibility="{Binding HasSelectedHotel, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Text="{Binding SelectedHotel.City, Mode=OneWay, StringFormat='Город выбранного отеля: {0}', TargetNullValue='У отеля не указан город'}" TextWrapping="Wrap"/>
+                                <Button Content="Сбросить выбор отеля" Command="{Binding ClearHotelSelectionCommand}" Style="{StaticResource LinkButtonStyle}"
+                                        HorizontalAlignment="Left"/>
+                            </StackPanel>
+                            <TextBlock Text="По текущим условиям нет подходящих рейсов." TextWrapping="Wrap" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,6,0,10">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding HasItems, ElementName=TransportsResults}" Value="False"/>
+                                                    <Condition Binding="{Binding IsTransportsLoading}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ItemsControl x:Name="TransportsResults" ItemsSource="{Binding VisibleTransports}">
 
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -1439,6 +1525,7 @@
                                                                        FontWeight="SemiBold"
                                                                        FontSize="11"
                                                                        Margin="0,8,0,0"/>
+                                                            <TextBlock Text="{Binding PaidAtText, Mode=OneWay}" TextWrapping="Wrap" FontSize="11"/>
                                                         </StackPanel>
                                                         <StackPanel Grid.Column="1"
                                                                     VerticalAlignment="Center"
@@ -1502,7 +1589,9 @@
                             <Border Background="White" CornerRadius="16" Padding="22" Margin="0,0,0,16">
                                 <StackPanel>
                                     <TextBlock Text="Клиенты" FontSize="18" FontWeight="Bold" Margin="0,0,0,12"/>
-                                    <DataGrid ItemsSource="{Binding AdminClients}" SelectedItem="{Binding SelectedAdminClient}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="130">
+                                    <TextBlock Text="Поиск по электронной почте"/>
+                                    <TextBox Text="{Binding AdminClientEmailFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="256" Margin="0,3,0,8"/>
+                                    <DataGrid ItemsSource="{Binding VisibleAdminClients}" SelectedItem="{Binding SelectedAdminClient}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MinHeight="130">
                                         <DataGrid.Columns>
                                             <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="55"/>
                                             <DataGridTextColumn Header="Фамилия" Binding="{Binding LastName}" Width="*"/>
@@ -1522,6 +1611,7 @@
                                     <TextBox MaxLength="30" Text="{Binding AdminClientPhone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0" Width="360" HorizontalAlignment="Left"/>
                                     <WrapPanel Margin="0,8,0,0">
                                         <Button Content="Сохранить данные клиента" Command="{Binding SaveAdminClientCommand}" Padding="12,7" Margin="0,0,8,0"/>
+                                        <Button Content="Изменить роль" Command="{Binding ToggleAdminRoleCommand}" Padding="12,7" Margin="0,0,8,0"/>
                                         <Button Content="Удалить выбранного клиента" Command="{Binding DeleteAdminClientCommand}" CommandParameter="{Binding SelectedAdminClient}" Padding="12,7"/>
                                     </WrapPanel>
                                 </StackPanel>
@@ -1534,10 +1624,46 @@
                                         <Button Content="Экспорт всех поездок CSV" Click="ExportAdminTripsCsvButton_OnClick" Padding="10,6" Margin="0,0,8,0"/>
                                         <Button Content="Экспорт всех поездок Excel" Click="ExportAdminTripsExcelButton_OnClick" Padding="10,6"/>
                                     </WrapPanel>
-                                    <ItemsControl ItemsSource="{Binding AdminTrips}">
+                                    <WrapPanel Margin="0,0,0,12">
+                                        <StackPanel Width="260" Margin="0,0,8,6">
+                                            <TextBlock Text="Город или почта клиента"/>
+                                            <TextBox Text="{Binding AdminTripSearch, UpdateSourceTrigger=PropertyChanged}" MaxLength="256"/>
+                                        </StackPanel>
+                                        <StackPanel Width="210" Margin="0,0,8,6">
+                                            <TextBlock Text="Статус заказа"/>
+                                            <ComboBox SelectedIndex="{Binding AdminTripStatusFilter}">
+                                                <ComboBoxItem Content="Все статусы"/>
+                                                <ComboBoxItem Content="Черновик"/>
+                                                <ComboBoxItem Content="Подтверждена"/>
+                                                <ComboBoxItem Content="Оплата ожидает подтверждения"/>
+                                                <ComboBoxItem Content="Оплачена"/>
+                                                <ComboBoxItem Content="Отменена"/>
+                                                <ComboBoxItem Content="Отклонена"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <ItemsControl ItemsSource="{Binding VisibleAdminTrips}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="#F5F7FC" CornerRadius="9" Padding="12" Margin="0,0,0,8">
+                                                <Border Background="#F5F7FC" CornerRadius="9" Padding="12" Margin="0,0,0,8"
+                                                        Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=Window}}">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Status}" Value="Draft">
+                                                                    <Setter Property="ContextMenu">
+                                                                        <Setter.Value>
+                                                                            <ContextMenu>
+                                                                                <MenuItem Header="Отклонить бронь"
+                                                                                          Command="{Binding PlacementTarget.Tag.RejectAdminTripCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
+                                                                                          CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+                                                                            </ContextMenu>
+                                                                        </Setter.Value>
+                                                                    </Setter>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
                                                     <Grid>
                                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                                         <StackPanel>
@@ -1632,14 +1758,106 @@
                                     <ListBox ItemsSource="{Binding AdminHotels}" SelectedItem="{Binding SelectedAdminHotel}" DisplayMemberPath="Name" Height="130"/>
                                     <TextBlock Text="Название" Margin="0,10,0,3"/>
                                     <TextBox MaxLength="200" Text="{Binding AdminHotelName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="450" HorizontalAlignment="Left"/>
+                                    <TextBlock Text="Город" Margin="0,8,0,3"/>
+                                    <TextBox Text="{Binding AdminHotelCity}" MaxLength="100" MaxWidth="450"/>
+                                    <TextBlock Text="Адрес" Margin="0,8,0,3"/>
+                                    <TextBox Text="{Binding AdminHotelAddress}" MaxLength="250" MaxWidth="450"/>
+                                    <TextBlock Text="Описание" Margin="0,8,0,3"/>
+                                    <TextBox Text="{Binding AdminHotelDescription}" MaxLength="2000" MaxWidth="450" Height="96"
+                                             TextWrapping="Wrap" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
                                     <TextBlock Text="Звёзды (3–5)" Margin="0,8,0,3"/>
                                     <TextBox MaxLength="1" Text="{Binding AdminHotelStars, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="120" HorizontalAlignment="Left"/>
                                     <TextBlock Text="Цена за ночь" Margin="0,8,0,3"/>
                                     <TextBox MaxLength="16" Text="{Binding AdminHotelPrice, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="180" HorizontalAlignment="Left"/>
                                     <WrapPanel Margin="0,12,0,0">
                                         <Button Content="Добавить / сохранить" Command="{Binding SaveAdminHotelCommand}" Padding="12,7" Margin="0,0,8,0"/>
-                                        <Button Content="Выбрать отель" Command="{Binding SelectAdminHotelCommand}" CommandParameter="{Binding SelectedAdminHotel}" Padding="12,7" Margin="0,0,8,0"/>
+                                        <Button Content="Новый отель" Command="{Binding ClearAdminHotelCommand}" Padding="12,7" Margin="0,0,8,0"/>
                                         <Button Content="Удалить выбранный" Command="{Binding DeleteAdminHotelCommand}" CommandParameter="{Binding SelectedAdminHotel}" Padding="12,7"/>
+                                    </WrapPanel>
+                                    <TextBlock Text="Услуги выбранного отеля" FontWeight="SemiBold" Margin="0,14,0,6"/>
+                                    <DataGrid ItemsSource="{Binding AdminHotelServices}" SelectedItem="{Binding SelectedAdminHotelService}"
+                                              AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MaxHeight="180">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Услуга" Binding="{Binding Name}" Width="*"/>
+                                            <DataGridTextColumn Header="Цена, ₽" Binding="{Binding Price, StringFormat=N2}" Width="100"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <StackPanel Width="200" Margin="0,0,8,6">
+                                            <TextBlock Text="Название услуги"/>
+                                            <TextBox Text="{Binding AdminHotelServiceName}" MaxLength="150"/>
+                                        </StackPanel>
+                                        <StackPanel Width="150" Margin="0,0,8,6">
+                                            <TextBlock Text="Категория"/>
+                                            <ComboBox SelectedIndex="{Binding AdminHotelServiceCategory}">
+                                                <ComboBoxItem Content="Питание"/>
+                                                <ComboBoxItem Content="Удобства"/>
+                                                <ComboBoxItem Content="Экскурсия"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel Width="130" Margin="0,0,8,6">
+                                            <TextBlock Text="Цена, ₽"/>
+                                            <TextBox Text="{Binding AdminHotelServicePrice}" MaxLength="16"/>
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <WrapPanel>
+                                        <Button Content="Новая услуга" Command="{Binding ClearAdminHotelServiceCommand}" Margin="0,0,8,0"/>
+                                        <Button Content="Сохранить услугу" Command="{Binding SaveAdminHotelServiceCommand}" Margin="0,0,8,0"/>
+                                        <Button Content="Удалить услугу" Command="{Binding DeleteAdminHotelServiceCommand}"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Background="White" CornerRadius="16" Padding="22" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock Text="Управление транспортом" FontSize="18" FontWeight="Bold" Margin="0,0,0,12"/>
+                                    <DataGrid ItemsSource="{Binding AdminTransports}" SelectedItem="{Binding SelectedAdminTransport}"
+                                              AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" MaxHeight="220">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Откуда" Binding="{Binding DepartureCity}" Width="*"/>
+                                            <DataGridTextColumn Header="Куда" Binding="{Binding ArrivalCity}" Width="*"/>
+                                            <DataGridTextColumn Header="₽/км" Binding="{Binding PricePerKilometer, StringFormat=N2}" Width="90"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                    <WrapPanel Margin="0,12,0,0">
+                                        <StackPanel Width="160" Margin="0,0,8,6">
+                                            <TextBlock Text="Тип транспорта"/>
+                                            <ComboBox SelectedIndex="{Binding AdminTransportType}">
+                                                <ComboBoxItem Content="Самолёт"/>
+                                                <ComboBoxItem Content="Поезд"/>
+                                                <ComboBoxItem Content="Автобус"/>
+                                                <ComboBoxItem Content="Корабль"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel Width="160" Margin="0,0,8,6">
+                                            <TextBlock Text="Город отправления"/>
+                                            <TextBox Text="{Binding AdminDepartureCity}" MaxLength="100"/>
+                                        </StackPanel>
+                                        <StackPanel Width="160" Margin="0,0,8,6">
+                                            <TextBlock Text="Город прибытия"/>
+                                            <TextBox Text="{Binding AdminArrivalCity}" MaxLength="100"/>
+                                        </StackPanel>
+                                        <StackPanel Width="160" Margin="0,0,8,6">
+                                            <TextBlock Text="Отправление"/>
+                                            <TextBox Text="{Binding AdminDepartureTime}" MaxLength="16" ToolTip="ДД.ММ.ГГГГ ЧЧ:ММ"/>
+                                        </StackPanel>
+                                        <StackPanel Width="160" Margin="0,0,8,6">
+                                            <TextBlock Text="Прибытие"/>
+                                            <TextBox Text="{Binding AdminArrivalTime}" MaxLength="16" ToolTip="ДД.ММ.ГГГГ ЧЧ:ММ"/>
+                                        </StackPanel>
+                                        <StackPanel Width="140" Margin="0,0,8,6">
+                                            <TextBlock Text="Цена, ₽/км"/>
+                                            <TextBox Text="{Binding AdminTransportRate}" MaxLength="16"/>
+                                        </StackPanel>
+                                        <StackPanel Width="160" Margin="0,0,8,6">
+                                            <TextBlock Text="Расстояние, км (если известно)"/>
+                                            <TextBox Text="{Binding AdminRouteDistance}" MaxLength="16"/>
+                                        </StackPanel>
+                                    </WrapPanel>
+                                    <TextBlock Text="Формат расписания: ДД.ММ.ГГГГ ЧЧ:ММ. Время местное." Margin="0,2,0,6"/>
+                                    <WrapPanel>
+                                        <Button Content="Новый рейс" Command="{Binding ClearAdminTransportCommand}" Margin="0,0,8,0"/>
+                                        <Button Content="Сохранить рейс" Command="{Binding SaveAdminTransportCommand}" Margin="0,0,8,0"/>
+                                        <Button Content="Удалить рейс" Command="{Binding DeleteAdminTransportCommand}"/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Border>

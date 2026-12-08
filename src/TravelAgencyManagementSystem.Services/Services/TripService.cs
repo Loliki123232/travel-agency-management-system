@@ -35,10 +35,14 @@ public class TripService : ITripService
         _hotelPricingService = hotelPricingService;
     }
 
-    public async Task<OperationResult> CreateAsync(
-        CreateTripRequest request,
-        CancellationToken cancellationToken = default)
+    public Task<OperationResult> CreateAsync(CreateTripRequest request,
+        CancellationToken cancellationToken = default) =>
+        CreateAsync(request, _ => true, cancellationToken);
+
+    public async Task<OperationResult> CreateAsync(CreateTripRequest request,
+        Func<TripPriceQuote, bool> confirmQuote, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(confirmQuote);
         ArgumentNullException.ThrowIfNull(request);
 
         // 1. Проверяем корректность входных данных.
@@ -80,6 +84,8 @@ public class TripService : ITripService
 
         if (customer is null)
             return new OperationResult(false, "CLIENT_NOT_FOUND");
+        if (!customer.HasBookingDetails)
+            return new(false, "PROFILE_INCOMPLETE");
 
         // 4. Получаем выбранный транспорт.
 
@@ -89,6 +95,9 @@ public class TripService : ITripService
 
         if (transport is null)
             return new OperationResult(false, "TRANSPORT_NOT_FOUND");
+
+        if (transport.DepartureDate <= DateTime.UtcNow || transport.ArrivalDate <= transport.DepartureDate)
+            return new(false, "TRANSPORT_UNAVAILABLE");
 
         if (transport.Type != requestedTransportType)
             return new OperationResult(false, "TRANSPORT_TYPE_MISMATCH");
@@ -127,6 +136,8 @@ public class TripService : ITripService
 
         if (hotel is null)
             return new OperationResult(false, "HOTEL_NOT_FOUND");
+        if (!Hotel.MatchesCity(hotel.City, transport.ArrivalCity))
+            return new(false, "HOTEL_DESTINATION_MISMATCH");
 
         // 7. Проверяем выбранные услуги отеля.
 
@@ -147,11 +158,12 @@ public class TripService : ITripService
 
         // 8. Рассчитываем расстояние между городами.
 
-        var distanceResult = await _distanceService.GetDistanceKmAsync(
-            new CalculateDistanceRequest(
-                transport.DepartureCity,
-                transport.ArrivalCity),
-            cancellationToken);
+        var useRoadNetwork = transport.Type == TransportType.Bus;
+        var distanceResult = transport.RouteDistanceKm is { } catalogDistance
+            ? new CalculateDistanceResult(true, catalogDistance, null)
+            : await _distanceService.GetDistanceKmAsync(
+                new CalculateDistanceRequest(transport.DepartureCity, transport.ArrivalCity, useRoadNetwork),
+                cancellationToken);
 
         if (!distanceResult.Success
             || distanceResult.DistanceKm is null
@@ -165,8 +177,10 @@ public class TripService : ITripService
 
         // 9. Рассчитываем стоимость транспорта и отеля.
 
-        var transportPrice = _transportPricingService.Calculate(
-            transport.Type,
+        if (transport.PricePerKilometer <= 0)
+            return new(false, "INVALID_TRANSPORT_RATE");
+        var transportPrice = _transportPricingService.CalculateAtRate(
+            transport.PricePerKilometer,
             distanceResult.DistanceKm.Value);
 
         var hotelPrice = _hotelPricingService.CalculateTotal(
@@ -174,7 +188,11 @@ public class TripService : ITripService
             request.Nights,
             selectedServices);
 
-        var totalPrice = transportPrice + hotelPrice;
+        var servicesPrice = selectedServices.Sum(service => service.Price);
+        var quote = new TripPriceQuote(request.Nights, transportPrice, hotelPrice - servicesPrice, servicesPrice,
+            IsTransportDistanceEstimated: transport.RouteDistanceKm is null && !useRoadNetwork);
+        if (!confirmQuote(quote))
+            return new(false, "BOOKING_NOT_CONFIRMED");
 
         // 10. Создаём поездку.
 
@@ -192,7 +210,7 @@ public class TripService : ITripService
 
             TransportPrice = transportPrice,
             HotelPrice = hotelPrice,
-            TotalPrice = totalPrice,
+            TotalPrice = quote.Total,
 
             DepartureDate = transport.DepartureDate,
             Nights = request.Nights,
@@ -259,6 +277,14 @@ public class TripService : ITripService
         if (reversePayment ? trip.Status != TripStatus.Paid : !TripStatusRules.CanTransition(trip.Status, target))
             return new(false, target == TripStatus.Cancelled
                 ? "TRIP_CANNOT_BE_CANCELLED" : "INVALID_STATUS_TRANSITION");
+        if (target is TripStatus.PaymentPending or TripStatus.Paid)
+        {
+            var customer = actor.Id == trip.CustomerId
+                ? actor : await _clientRepository.GetByIdAsync(trip.CustomerId, cancellationToken);
+            if (customer?.HasBookingDetails != true)
+                return new(false, "PROFILE_INCOMPLETE");
+        }
+
         reason = reason?.Trim();
         if (target == TripStatus.Rejected && string.IsNullOrWhiteSpace(reason))
             return new(false, "REJECTION_REASON_REQUIRED");

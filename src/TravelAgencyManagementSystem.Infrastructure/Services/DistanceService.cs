@@ -62,6 +62,9 @@ public class DistanceService : IDistanceService
                 return Failure("TO_CITY_NOT_FOUND");
             }
 
+            if (!request.UseRoadNetwork)
+                return new CalculateDistanceResult(true, DirectDistanceKm(fromCoordinates.Value, toCoordinates.Value), null);
+
             return await GetRouteDistanceAsync(
                 fromCoordinates.Value,
                 toCoordinates.Value,
@@ -217,6 +220,18 @@ public class DistanceService : IDistanceService
             Success: true,
             DistanceKm: distanceMeters / 1000.0,
             ErrorCode: null);
+    }
+
+    private static double DirectDistanceKm(
+        (double Latitude, double Longitude) from, (double Latitude, double Longitude) to)
+    {
+        const double earthRadiusKm = 6371.0088;
+        const double radians = Math.PI / 180;
+        var latitude = Math.Sin((to.Latitude - from.Latitude) * radians / 2);
+        var longitude = Math.Sin((to.Longitude - from.Longitude) * radians / 2);
+        var haversine = latitude * latitude + Math.Cos(from.Latitude * radians) *
+            Math.Cos(to.Latitude * radians) * longitude * longitude;
+        return 2 * earthRadiusKm * Math.Asin(Math.Sqrt(Math.Clamp(haversine, 0, 1)));
     }
 
     private static CalculateDistanceResult Failure(string errorCode)

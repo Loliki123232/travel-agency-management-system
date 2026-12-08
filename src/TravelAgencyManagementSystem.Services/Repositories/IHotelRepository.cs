@@ -23,6 +23,9 @@ public interface IHotelRepository
         Hotel hotel,
         CancellationToken cancellationToken = default);
 
+    Task SaveServiceAsync(HotelService service, bool isNew, CancellationToken cancellationToken = default);
+    Task DeleteServiceAsync(Guid hotelId, Guid serviceId, CancellationToken cancellationToken = default);
+
     Task DeleteAsync(
         Guid id,
         CancellationToken cancellationToken = default);

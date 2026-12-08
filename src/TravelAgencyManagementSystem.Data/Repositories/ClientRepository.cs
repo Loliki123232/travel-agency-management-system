@@ -111,6 +111,22 @@ public class ClientRepository : IClientRepository
                 .SetProperty(c => c.PasswordResetExpiresUtc, (DateTime?)null), cancellationToken) == 1;
 
 
+    public async Task<bool> TrySetAdminRoleAsync(int actorId, int targetId, bool isAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        if (actorId == targetId) return false;
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable, cancellationToken);
+        var authorized = await _context.Customers.AnyAsync(c => c.Id == actorId && c.IsAdmin, cancellationToken);
+        if (!authorized) return false;
+
+        var updated = await _context.Customers.Where(c => c.Id == targetId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(c => c.IsAdmin, isAdmin), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return updated == 1;
+    }
+
     public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
     {
         var customer = await _context.Customers.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);

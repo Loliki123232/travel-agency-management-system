@@ -45,6 +45,12 @@ public sealed class TripCardViewModel
             TripStatus.Cancelled => "Отменена",
             _ => trip.Status.ToString()
         };
+        if (trip.Status == TripStatus.Paid &&
+            trip.History.Where(change => change.Status == TripStatus.Paid)
+                .OrderByDescending(change => change.Id).FirstOrDefault() is { } payment)
+        {
+            PaidAtText = $"Оплата подтверждена {payment.ChangedAtUtc.ToLocalTime():dd.MM.yyyy HH:mm}";
+        }
         CanCancel = TripStatusRules.CanTransition(trip.Status, TripStatus.Cancelled);
         CanPay = trip.Status == TripStatus.Confirmed;
     }
@@ -65,6 +71,7 @@ public sealed class TripCardViewModel
     public string HotelPrice { get; }
     public string TotalPrice { get; }
     public string Status { get; }
+    public string? PaidAtText { get; }
     public bool CanCancel { get; }
     public bool CanPay { get; }
 }

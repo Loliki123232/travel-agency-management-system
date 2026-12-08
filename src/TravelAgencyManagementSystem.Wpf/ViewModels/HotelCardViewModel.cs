@@ -12,6 +12,10 @@ public partial class HotelCardViewModel : ObservableObject
     {
         Id = hotel.Id;
         Name = hotel.Name;
+        City = hotel.City;
+        Address = hotel.Address;
+        Description = hotel.Description;
+        NightlyRate = hotel.BasePricePerNight;
         Category = GetCategoryName(hotel.Category);
         Stars = hotel.Category switch
         {
@@ -35,6 +39,10 @@ public partial class HotelCardViewModel : ObservableObject
 
     public Guid Id { get; }
     public string Name { get; }
+    public string? City { get; }
+    public string? Address { get; }
+    public string? Description { get; }
+    public decimal NightlyRate { get; }
     public string Category { get; }
     public int Stars { get; }
     public string Price { get; }

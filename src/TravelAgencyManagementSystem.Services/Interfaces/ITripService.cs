@@ -8,6 +8,9 @@ public interface ITripService
         CreateTripRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<OperationResult> CreateAsync(CreateTripRequest request,
+        Func<TripPriceQuote, bool> confirmQuote, CancellationToken cancellationToken = default);
+
     Task<OperationResult> ChangeStatusAsync(Guid tripId, int actorId,
         TravelAgencyManagementSystem.Domain.Enums.TripStatus target, CancellationToken cancellationToken = default, string? reason = null);
 

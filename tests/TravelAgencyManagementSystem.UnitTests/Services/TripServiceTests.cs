@@ -34,7 +34,8 @@ public class TripServiceTests
         _customer = new Customer
         {
             Id = 7,
-            Email = "customer@example.com"
+            Email = "customer@example.com",
+            FirstName = "Анна", LastName = "Иванова", Phone = "+79999999999", PassportNumber = "1234567890"
         };
 
         _transport = new Transport
@@ -59,6 +60,7 @@ public class TripServiceTests
         {
             Id = Guid.NewGuid(),
             Name = "Test Hotel",
+            City = "Prague",
             BasePricePerNight = 100m,
             Services = new List<HotelService>
             {
@@ -94,8 +96,8 @@ public class TripServiceTests
                 null));
 
         _transportPricingServiceMock
-            .Setup(service => service.Calculate(
-                TransportType.Bus,
+            .Setup(service => service.CalculateAtRate(
+                4m,
                 120))
             .Returns(240m);
 
@@ -373,6 +375,36 @@ public class TripServiceTests
                 It.IsAny<Trip>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    [Fact]
+    public async Task BookingRequiresProfileAndHotelAtDestination()
+    {
+        var request = CreateValidRequest();
+        var phone = _customer.Phone;
+        _customer.Phone = " ";
+        Assert.Equal("PROFILE_INCOMPLETE", (await _tripService.CreateAsync(request)).ErrorCode);
+
+        _customer.Phone = phone;
+        _hotel.City = "Berlin";
+        Assert.Equal("HOTEL_DESTINATION_MISMATCH", (await _tripService.CreateAsync(request)).ErrorCode);
+
+        _hotel.City = " Prague ";
+        var result = await _tripService.CreateAsync(request, _ => false);
+        Assert.Equal("BOOKING_NOT_CONFIRMED", result.ErrorCode);
+        _tripRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Trip>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CustomerCannotSendPaymentWithoutProfile()
+    {
+        _customer.PassportNumber = "";
+        var trip = new Trip { Id = Guid.NewGuid(), CustomerId = _customer.Id, Status = TripStatus.Confirmed };
+        _tripRepositoryMock.Setup(r => r.GetByIdAsync(trip.Id, It.IsAny<CancellationToken>())).ReturnsAsync(trip);
+        var result = await _tripService.ChangeStatusAsync(trip.Id, _customer.Id, TripStatus.PaymentPending);
+
+        Assert.Equal("PROFILE_INCOMPLETE", result.ErrorCode);
+        Assert.Equal(TripStatus.Confirmed, trip.Status);
     }
 
     [Theory]
