@@ -45,7 +45,7 @@ public class TripConfiguration : IEntityTypeConfiguration<Trip>
             .HasForeignKey(trip => trip.CustomerId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne<Hotel>()
+        builder.HasOne(trip => trip.Hotel)
             .WithMany()
             .HasForeignKey(trip => trip.HotelId)
             .OnDelete(DeleteBehavior.Restrict);

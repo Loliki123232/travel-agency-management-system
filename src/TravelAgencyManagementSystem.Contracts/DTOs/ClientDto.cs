@@ -7,5 +7,6 @@ public record ClientDto(
     string LastName,
     string MiddleName,
     string Phone,
+    string PassportNumber,
     bool IsAdmin
 );

@@ -1,4 +1,4 @@
-﻿
+
 using Moq;
 using TravelAgencyManagementSystem.Contracts.DTOs;
 using TravelAgencyManagementSystem.Domain.Entities;
@@ -193,40 +193,27 @@ public class TripServiceTests
     }
 
     [Theory]
-    [InlineData("Plane")]
-    [InlineData("Train")]
-    [InlineData("Ship")]
-    public async Task CreateAsync_UnsupportedTransport_ReturnsError(
-        string transportType)
+    [InlineData("Plane", TransportType.Plane)]
+    [InlineData("Train", TransportType.Train)]
+    [InlineData("Ship", TransportType.Ship)]
+    public async Task CreateAsync_SupportedTransport_CreatesTrip(
+        string transportType,
+        TransportType expectedType)
     {
-        // Arrange
         var request = CreateValidRequest();
         request.TransportType = transportType;
+        _transport.Type = expectedType;
 
-        // Act
         var result = await _tripService.CreateAsync(request);
 
-        // Assert
-        Assert.False(result.Success);
-        Assert.Equal("UNSUPPORTED_TRANSPORT_TYPE", result.ErrorCode);
-
-        _clientRepositoryMock.Verify(
-            repository => repository.GetByIdAsync(
-                It.IsAny<int>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
-
-        _distanceServiceMock.Verify(
-            service => service.GetDistanceKmAsync(
-                It.IsAny<CalculateDistanceRequest>(),
-                It.IsAny<CancellationToken>()),
-            Times.Never);
+        Assert.True(result.Success);
+        Assert.Null(result.ErrorCode);
 
         _tripRepositoryMock.Verify(
             repository => repository.AddAsync(
-                It.IsAny<Trip>(),
+                It.Is<Trip>(trip => trip.TransportType == expectedType),
                 It.IsAny<CancellationToken>()),
-            Times.Never);
+            Times.Once);
     }
 
     [Fact]
@@ -406,23 +393,18 @@ public class TripServiceTests
             .ReturnsAsync(trip);
 
         _tripRepositoryMock
-            .Setup(repository => repository.UpdateAsync(
-                It.IsAny<Trip>(),
-                It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+            .Setup(repository => repository.TryChangeStatusAsync(trip.Id, TripStatus.Draft, TripStatus.Cancelled, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         // Act
-        var result = await _tripService.CancelAsync(trip.Id);
+        var result = await _tripService.CancelAsync(trip.Id, _customer.Id);
 
         // Assert
         Assert.True(result.Success);
         Assert.Equal(TripStatus.Cancelled, trip.Status);
 
         _tripRepositoryMock.Verify(
-            repository => repository.UpdateAsync(
-                It.Is<Trip>(item =>
-                    item.Id == trip.Id &&
-                    item.Status == TripStatus.Cancelled),
+            repository => repository.TryChangeStatusAsync(trip.Id, TripStatus.Draft, TripStatus.Cancelled,
                 It.IsAny<CancellationToken>()),
             Times.Once);
     }
@@ -434,6 +416,7 @@ public class TripServiceTests
         var trip = new Trip
         {
             Id = Guid.NewGuid(),
+            CustomerId = _customer.Id,
             Status = TripStatus.Paid
         };
 
@@ -444,15 +427,14 @@ public class TripServiceTests
             .ReturnsAsync(trip);
 
         // Act
-        var result = await _tripService.CancelAsync(trip.Id);
+        var result = await _tripService.CancelAsync(trip.Id, _customer.Id);
 
         // Assert
         Assert.False(result.Success);
         Assert.Equal("TRIP_CANNOT_BE_CANCELLED", result.ErrorCode);
 
         _tripRepositoryMock.Verify(
-            repository => repository.UpdateAsync(
-                It.IsAny<Trip>(),
+            repository => repository.TryChangeStatusAsync(It.IsAny<Guid>(), It.IsAny<TripStatus>(), It.IsAny<TripStatus>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -470,7 +452,7 @@ public class TripServiceTests
             .ReturnsAsync((Trip?)null);
 
         // Act
-        var result = await _tripService.CancelAsync(tripId);
+        var result = await _tripService.CancelAsync(tripId, _customer.Id);
 
         // Assert
         Assert.False(result.Success);

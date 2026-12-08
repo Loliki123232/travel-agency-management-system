@@ -10,8 +10,17 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructureServices(
         this IServiceCollection services)
     {
-        services.AddHttpClient("Nominatim");
-        services.AddHttpClient("OSRM");
+        services.AddHttpClient("Nominatim", client =>
+        {
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(
+                "TravelAgencyManagementSystem/1.0 (desktop coursework application)");
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
+
+        services.AddHttpClient("OSRM", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(15);
+        });
 
         services.AddScoped<IDistanceService, DistanceService>();
 

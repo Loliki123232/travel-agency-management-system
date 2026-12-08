@@ -11,6 +11,8 @@ public class Trip
 
     public Guid HotelId { get; set; }
 
+    public Hotel Hotel { get; set; } = null!;
+
     public Guid TransportId { get; set; }
 
     public Transport Transport { get; set; } = null!;

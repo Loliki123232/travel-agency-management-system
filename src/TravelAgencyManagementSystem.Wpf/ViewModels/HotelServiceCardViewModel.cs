@@ -1,21 +1,27 @@
 ﻿using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
 using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Domain.Enums;
 
 namespace TravelAgencyManagementSystem.Wpf.ViewModels;
 
-public class HotelServiceCardViewModel
+public partial class HotelServiceCardViewModel : ObservableObject
 {
     public HotelServiceCardViewModel(HotelService service)
     {
+        Id = service.Id;
         Name = service.Name;
         Category = GetCategoryName(service.Category);
         Price = $"{service.Price.ToString("N2", CultureInfo.CurrentCulture)} ₽";
     }
 
+    public Guid Id { get; }
     public string Name { get; }
     public string Category { get; }
     public string Price { get; }
+
+    [ObservableProperty]
+    private bool _isSelected;
 
     private static string GetCategoryName(HotelServiceCategory category)
     {

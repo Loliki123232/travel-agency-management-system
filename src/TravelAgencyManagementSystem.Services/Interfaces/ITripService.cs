@@ -1,4 +1,4 @@
-﻿using TravelAgencyManagementSystem.Contracts.DTOs;
+using TravelAgencyManagementSystem.Contracts.DTOs;
 
 namespace TravelAgencyManagementSystem.Services.Interfaces;
 
@@ -8,7 +8,11 @@ public interface ITripService
         CreateTripRequest request,
         CancellationToken cancellationToken = default);
 
+    Task<OperationResult> ChangeStatusAsync(Guid tripId, int actorId,
+        TravelAgencyManagementSystem.Domain.Enums.TripStatus target,
+        CancellationToken cancellationToken = default);
+
     Task<OperationResult> CancelAsync(
-        Guid tripId,
+        Guid tripId, int actorId,
         CancellationToken cancellationToken = default);
 }

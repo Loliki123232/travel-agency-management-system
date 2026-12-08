@@ -15,6 +15,14 @@ public class ClientRepository : IClientRepository
         _context = context;
     }
 
+    public async Task<IReadOnlyList<Customer>> GetAllAsync(CancellationToken cancellationToken = default)
+    {
+        return await _context.Customers.AsNoTracking()
+            .OrderBy(customer => customer.LastName)
+            .ThenBy(customer => customer.FirstName)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<Customer?> GetByIdAsync(
         int id,
         CancellationToken cancellationToken = default)
@@ -50,6 +58,13 @@ public class ClientRepository : IClientRepository
         CancellationToken cancellationToken = default)
     {
         _context.Customers.Update(customer);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
+    public async Task DeleteAsync(int id, CancellationToken cancellationToken = default)
+    {
+        var customer = await _context.Customers.FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        if (customer is null) return;
+        _context.Customers.Remove(customer);
         await _context.SaveChangesAsync(cancellationToken);
     }
 }

@@ -119,6 +119,7 @@ public class AuthService : IAuthService
             LastName: customer.LastName,
             MiddleName: customer.MiddleName,
             Phone: customer.Phone,
+            PassportNumber: customer.PassportNumber,
             IsAdmin: customer.IsAdmin);
 
         return new LoginResult(

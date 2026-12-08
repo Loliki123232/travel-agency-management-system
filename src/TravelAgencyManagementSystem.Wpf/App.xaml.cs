@@ -1,4 +1,5 @@
-﻿
+
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -16,6 +17,7 @@ namespace TravelAgencyManagementSystem.Wpf;
 public partial class App : Application
 {
     private IHost? _host;
+    private IServiceScope? _windowScope;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -39,8 +41,8 @@ public partial class App : Application
                 services.AddApplicationServices();
                 services.AddInfrastructureServices();
 
-                services.AddSingleton<MainViewModel>();
-                services.AddSingleton<MainWindow>();
+                services.AddScoped<MainViewModel>();
+                services.AddScoped<MainWindow>();
             })
             .Build();
 
@@ -55,28 +57,34 @@ public partial class App : Application
                 var dbContext = scope.ServiceProvider
                     .GetRequiredService<TourDbContext>();
 
+                await dbContext.Database.MigrateAsync();
                 await HotelDataSeeder.SeedAsync(dbContext);
                 await TransportDataSeeder.SeedAsync(dbContext);
             }
             catch (Exception)
             {
                 MessageBox.Show(
-                    "Не удалось подготовить каталог отелей. " +
-                    "Проверьте, запущен ли PostgreSQL в Docker.",
+                    "Не удалось подготовить базу данных и каталог. " +
+                    "Проверьте PostgreSQL в Docker и строку подключения.",
                     "Ошибка подключения к базе данных",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
             }
         }
 
-        var mainWindow = _host.Services
-            .GetRequiredService<MainWindow>();
+        // Окно и его ViewModel используют scoped-сервисы вместе
+        // с DbContext на протяжении всего времени жизни окна.
+        _windowScope = _host.Services.CreateScope();
 
+        var mainWindow = _windowScope.ServiceProvider
+            .GetRequiredService<MainWindow>();
         mainWindow.Show();
     }
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _windowScope?.Dispose();
+
         if (_host is not null)
         {
             _host.StopAsync().GetAwaiter().GetResult();

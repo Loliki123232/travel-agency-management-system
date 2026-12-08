@@ -1,9 +1,16 @@
-﻿using TravelAgencyManagementSystem.Domain.Entities;
+using TravelAgencyManagementSystem.Domain.Entities;
 
 namespace TravelAgencyManagementSystem.Services.Interfaces.Repositories;
 
 public interface ITripRepository
 {
+    Task<bool> TryChangeStatusAsync(Guid id,
+        TravelAgencyManagementSystem.Domain.Enums.TripStatus expected,
+        TravelAgencyManagementSystem.Domain.Enums.TripStatus target,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<Trip>> GetAllAsync(CancellationToken cancellationToken = default);
+
     Task<Trip?> GetByIdAsync(
         Guid id,
         CancellationToken cancellationToken = default);

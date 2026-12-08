@@ -1,4 +1,4 @@
-﻿
+
 using TravelAgencyManagementSystem.Contracts.DTOs;
 using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Domain.Enums;
@@ -52,8 +52,11 @@ public class TripService : ITripService
         if (request.HotelId == Guid.Empty)
             return new OperationResult(false, "INVALID_HOTEL_ID");
 
-        if (request.Nights <= 0)
+        if (request.Nights <= 0 || request.Nights > 60)
             return new OperationResult(false, "INVALID_NIGHTS");
+
+        if (request.DepartureDate.Date < DateTime.UtcNow.Date)
+            return new OperationResult(false, "INVALID_DEPARTURE_DATE");
 
         if (request.SelectedServiceIds is null)
             return new OperationResult(false, "INVALID_HOTEL_SERVICES");
@@ -68,10 +71,6 @@ public class TripService : ITripService
         {
             return new OperationResult(false, "INVALID_TRANSPORT_TYPE");
         }
-
-        // Пока расчёт расстояния поддерживает только автобусные маршруты.
-        if (requestedTransportType != TransportType.Bus)
-            return new OperationResult(false, "UNSUPPORTED_TRANSPORT_TYPE");
 
         // 3. Проверяем существование клиента.
 
@@ -225,37 +224,29 @@ public class TripService : ITripService
         return new OperationResult(true, null);
     }
 
-    public async Task<OperationResult> CancelAsync(
-        Guid tripId,
-        CancellationToken cancellationToken = default)
+    public Task<OperationResult> CancelAsync(Guid tripId, int actorId,
+        CancellationToken cancellationToken = default) =>
+        ChangeStatusAsync(tripId, actorId, TripStatus.Cancelled, cancellationToken);
+
+    public async Task<OperationResult> ChangeStatusAsync(Guid tripId, int actorId,
+        TripStatus target, CancellationToken cancellationToken = default)
     {
-        if (tripId == Guid.Empty)
-            return new OperationResult(false, "INVALID_TRIP_ID");
-
-        // 1. Ищем поездку.
-
-        var trip = await _tripRepository.GetByIdAsync(
-            tripId,
-            cancellationToken);
-
-        if (trip is null)
-            return new OperationResult(false, "TRIP_NOT_FOUND");
-
-        // 2. Проверяем, можно ли отменить поездку.
-
-        if (trip.Status is TripStatus.Paid or TripStatus.Cancelled)
-            return new OperationResult(false, "TRIP_CANNOT_BE_CANCELLED");
-
-        // 3. Меняем статус.
-
-        trip.Status = TripStatus.Cancelled;
-
-        // 4. Сохраняем изменения.
-
-        await _tripRepository.UpdateAsync(
-            trip,
-            cancellationToken);
-
-        return new OperationResult(true, null);
+        if (tripId == Guid.Empty) return new(false, "INVALID_TRIP_ID");
+        var actor = await _clientRepository.GetByIdAsync(actorId, cancellationToken);
+        if (actor is null) return new(false, "ACCESS_DENIED");
+        var trip = await _tripRepository.GetByIdAsync(tripId, cancellationToken);
+        if (trip is null) return new(false, "TRIP_NOT_FOUND");
+        if (!actor.IsAdmin && trip.CustomerId != actor.Id)
+            return new(false, "ACCESS_DENIED");
+        if (target == TripStatus.Confirmed && !actor.IsAdmin)
+            return new(false, "ACCESS_DENIED");
+        if (!TripStatusRules.CanTransition(trip.Status, target))
+            return new(false, target == TripStatus.Cancelled
+                ? "TRIP_CANNOT_BE_CANCELLED" : "INVALID_STATUS_TRANSITION");
+        var previous = trip.Status;
+        if (!await _tripRepository.TryChangeStatusAsync(trip.Id, previous, target, cancellationToken))
+            return new(false, "STATUS_CONFLICT");
+        trip.Status = target;
+        return new(true, null);
     }
 }
