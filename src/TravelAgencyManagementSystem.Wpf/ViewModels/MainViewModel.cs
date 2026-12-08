@@ -537,8 +537,8 @@ public partial class MainViewModel : ObservableObject
     private async Task AddPaymentMethodAsync()
     {
         if (CurrentClient is null) return;
-        var digits = new string(PaymentMaskedNumber.Where(char.IsDigit).ToArray());
-        if (string.IsNullOrWhiteSpace(PaymentCardHolder) || digits.Length != 4 ||
+        var digits = PaymentMaskedNumber.Trim();
+        if (string.IsNullOrWhiteSpace(PaymentCardHolder) || digits.Length != 4 || digits.Any(digit => !char.IsAsciiDigit(digit)) ||
             !System.Text.RegularExpressions.Regex.IsMatch(PaymentExpiry, "^(0[1-9]|1[0-2])/[0-9]{2}$"))
         {
             PaymentMessage = "Укажите держателя, последние 4 цифры карты и срок действия в формате MM/YY. Полный номер карты и CVV не вводите.";
@@ -956,9 +956,9 @@ public partial class MainViewModel : ObservableObject
         if (CurrentClient?.IsAdmin != true || trip is null)
             return;
 
-        if (trip.Status is TripStatus.Paid or TripStatus.Cancelled)
+        if (!TripStatusRules.CanTransition(trip.Status, TripStatus.Cancelled))
         {
-            AdminMessage = "Оплаченное или уже отменённое бронирование нельзя отменить этой командой.";
+            AdminMessage = "Отменить можно черновик или подтверждённое бронирование.";
             return;
         }
 
