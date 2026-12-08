@@ -660,33 +660,6 @@ public partial class MainViewModel : ObservableObject
         catch { AdminMessage = "Нельзя удалить клиента, у которого есть поездки или способы оплаты."; }
     }
 
-    [RelayCommand]
-    private async Task RejectAdminTripAsync(Trip? trip)
-    {
-        if (CurrentClient?.IsAdmin != true || trip?.Status != TripStatus.Draft) return;
-        var reason = Microsoft.VisualBasic.Interaction.InputBox(
-            $"Причина отклонения поездки {trip.FromCity} — {trip.ToCity} (до 500 символов)",
-            "Отклонить бронирование").Trim();
-        if (reason.Length == 0) return;
-        if (reason.Length > 500)
-        {
-            AdminMessage = "Сократите причину до 500 символов.";
-            return;
-        }
-        try
-        {
-            var result = await _tripService.ChangeStatusAsync(trip.Id, CurrentClient.Id,
-                TripStatus.Rejected, reason: reason);
-            await LoadAdminAsync();
-            AdminMessage = result.Success ? "Бронирование отклонено." : "Не удалось изменить статус. Проверьте актуальное состояние заказа.";
-        }
-        catch (Exception)
-        {
-            AdminMessage = "Не удалось сохранить решение. Проверьте подключение к базе.";
-        }
-    }
-
-    [RelayCommand]
     private async Task ConfirmAdminTripAsync(Trip? trip)
     {
         if (CurrentClient?.IsAdmin != true || trip is null) return;
@@ -923,13 +896,20 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task UpdateAdminTripPaymentAsync(Trip? trip)
-    {
-        if (CurrentClient is not { IsAdmin: true } actor ||
-            trip is null || trip.Status is not (TripStatus.Confirmed or TripStatus.Paid))
-            return;
+    private Task ConfirmAdminTripOrPaymentAsync(Trip? trip) =>
+        trip?.Status == TripStatus.Draft
+            ? ConfirmAdminTripAsync(trip)
+            : UpdateAdminTripPaymentAsync(trip, reversePayment: false);
 
-        var reversePayment = trip.Status == TripStatus.Paid;
+    [RelayCommand]
+    private Task CancelAdminTripPaymentAsync(Trip? trip) =>
+        UpdateAdminTripPaymentAsync(trip, reversePayment: true);
+
+    private async Task UpdateAdminTripPaymentAsync(Trip? trip, bool reversePayment)
+    {
+        var expectedStatus = reversePayment ? TripStatus.Paid : TripStatus.Confirmed;
+        if (CurrentClient is not { IsAdmin: true } actor || trip?.Status != expectedStatus)
+            return;
         if (reversePayment && System.Windows.MessageBox.Show(
             System.Windows.Application.Current.MainWindow,
             "Отменить оплату и вернуть заказ в статус «Подтверждена»?",
