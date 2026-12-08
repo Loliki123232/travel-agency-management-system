@@ -54,6 +54,9 @@ public partial class MainViewModel : ObservableObject
     private string _password = string.Empty;
 
     [ObservableProperty]
+    private string _passwordConfirmation = string.Empty;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FormTitle))]
     [NotifyPropertyChangedFor(nameof(FormDescription))]
     [NotifyPropertyChangedFor(nameof(SubmitButtonText))]
@@ -981,6 +984,24 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    public async Task<OperationResult> ChangePasswordAsync(string currentPassword, string newPassword, string confirmation)
+    {
+        if (CurrentClient is not { } client)
+            return new(false, "ACCESS_DENIED");
+
+        try
+        {
+            var result = await _authService.ChangePasswordAsync(client.Id, currentPassword, newPassword, confirmation);
+            if (result.Success)
+                ProfileMessage = "Пароль изменён.";
+            return result;
+        }
+        catch (Exception)
+        {
+            return new(false, "SERVER_ERROR");
+        }
+    }
+
     [RelayCommand]
     private async Task SaveProfileAsync()
     {
@@ -1139,6 +1160,11 @@ public partial class MainViewModel : ObservableObject
 
     private async Task RegisterAsync()
     {
+        if (!string.Equals(Password, PasswordConfirmation, StringComparison.Ordinal))
+        {
+            ShowError("Пароли не совпадают.");
+            return;
+        }
         var result = await _authService.RegisterAsync(
             new RegisterRequest(Email, Password));
 
@@ -1163,6 +1189,8 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        Password = string.Empty;
+        PasswordConfirmation = string.Empty;
         IsLoginMode = true;
         IsError = false;
 

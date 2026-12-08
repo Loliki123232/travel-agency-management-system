@@ -177,6 +177,25 @@
                         <PasswordBox x:Name="PasswordInput"
                                      PasswordChanged="PasswordBox_OnPasswordChanged"/>
 
+                        <StackPanel>
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLoginMode}" Value="False">
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <TextBlock Text="Повторите пароль" FontWeight="SemiBold" Margin="0,14,0,9"/>
+                            <PasswordBox x:Name="PasswordConfirmationInput" PasswordChanged="PasswordConfirmation_OnPasswordChanged"/>
+                        </StackPanel>
+
+                        <Button Content="Забыли пароль?" Click="ResetPassword_OnClick"
+                                Style="{StaticResource LinkButtonStyle}" HorizontalAlignment="Left"
+                                Margin="0,8,0,0" Visibility="{Binding IsLoginMode, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+
                         <TextBlock Text="{Binding StatusMessage}"
                                    TextWrapping="Wrap"
                                    Margin="0,16,0,0"
@@ -1236,6 +1255,8 @@
                                         Command="{Binding SaveProfileCommand}"
                                         Style="{StaticResource PrimaryButtonStyle}"
                                         HorizontalAlignment="Left"/>
+                                <Button Content="Сменить пароль" Click="ChangePassword_OnClick"
+                                        HorizontalAlignment="Left" Padding="12,7" Margin="0,8,0,0"/>
                                 <TextBlock Text="{Binding ProfileMessage}"
                                            Foreground="{StaticResource PrimaryBrush}"
                                            TextWrapping="Wrap"

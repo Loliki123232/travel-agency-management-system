@@ -18,5 +18,10 @@ public class Customer
 
     public string PassportNumber { get; set; } = string.Empty;
 
+    public string? PasswordResetHash { get; set; }
+    public DateTime? PasswordResetExpiresUtc { get; set; }
+    public DateTime? PasswordResetRequestedUtc { get; set; }
+    public int PasswordResetAttempts { get; set; }
+
     public bool IsAdmin { get; set; }
 }

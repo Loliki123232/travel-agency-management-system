@@ -29,6 +29,12 @@ if ([string]::IsNullOrWhiteSpace($password) -or $password -eq 'change_this_passw
 
 $env:ConnectionStrings__DefaultConnection = "Host=localhost;Port=5432;Database=$db;Username=$user;Password=$password"
 
+foreach ($key in 'TRAVEL_SMTP_HOST', 'TRAVEL_SMTP_PORT', 'TRAVEL_SMTP_FROM', 'TRAVEL_SMTP_USERNAME', 'TRAVEL_SMTP_PASSWORD') {
+    if ($settings.ContainsKey($key)) {
+        [Environment]::SetEnvironmentVariable($key, $settings[$key], 'Process')
+    }
+}
+
 $containerName = 'travel-agency-postgres'
 $containers = & {
     $ErrorActionPreference = 'Continue'

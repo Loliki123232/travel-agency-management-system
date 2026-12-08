@@ -128,12 +128,32 @@ public class AuthService : IAuthService
             ErrorCode: null);
     }
 
-    private static string NormalizeEmail(string? email)
+    public async Task<OperationResult> ChangePasswordAsync(int clientId, string currentPassword,
+        string newPassword, string confirmation, CancellationToken cancellationToken = default)
+    {
+        if (!string.Equals(newPassword, confirmation, StringComparison.Ordinal))
+            return new(false, "PASSWORD_MISMATCH");
+        if (!IsValidPassword(newPassword))
+            return new(false, "INVALID_PASSWORD");
+
+        var customer = await _clientRepository.GetByIdAsync(clientId, cancellationToken);
+        if (customer is null || string.IsNullOrEmpty(currentPassword) ||
+            Encoding.UTF8.GetByteCount(currentPassword) > MaximumPasswordBytes ||
+            !BCrypt.Net.BCrypt.Verify(currentPassword, customer.PasswordHash))
+            return new(false, "INVALID_CREDENTIALS");
+
+        var newHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+        var changed = await _clientRepository.TryUpdatePasswordHashAsync(
+            customer.Id, customer.PasswordHash, newHash, cancellationToken);
+        return new(changed, changed ? null : "PASSWORD_CHANGED_CONCURRENTLY");
+    }
+
+    internal static string NormalizeEmail(string? email)
     {
         return email?.Trim().ToLowerInvariant() ?? string.Empty;
     }
 
-    private static bool IsValidEmail(string email)
+    internal static bool IsValidEmail(string email)
     {
         if (string.IsNullOrWhiteSpace(email) || email.Length > 256)
         {
@@ -155,7 +175,7 @@ public class AuthService : IAuthService
         }
     }
 
-    private static bool IsValidPassword(string? password)
+    internal static bool IsValidPassword(string? password)
     {
         if (string.IsNullOrWhiteSpace(password) ||
             password.Length < MinimumPasswordLength)

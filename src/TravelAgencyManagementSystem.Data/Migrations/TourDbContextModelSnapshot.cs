@@ -16,7 +16,7 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208205755_AddTripStatusHistory";
+    public override string LastMigrationId => "20261208221312_AddPasswordRecovery";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -66,6 +66,18 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("PasswordHash")
                     .IsRequired()
                     .HasColumnType("text");
+
+                b.Property<int>("PasswordResetAttempts")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("PasswordResetExpiresUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("PasswordResetHash")
+                    .HasColumnType("text");
+
+                b.Property<DateTime?>("PasswordResetRequestedUtc")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("Phone")
                     .IsRequired()

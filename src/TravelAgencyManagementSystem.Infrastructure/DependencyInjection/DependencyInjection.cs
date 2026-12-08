@@ -23,6 +23,7 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IDistanceService, DistanceService>();
+        services.AddSingleton<IPasswordResetEmail, SmtpPasswordResetEmail>();
 
         return services;
     }

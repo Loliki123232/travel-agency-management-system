@@ -7,6 +7,7 @@ using System.Xml.Linq;
 using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
+using TravelAgencyManagementSystem.Services.Services;
 using TravelAgencyManagementSystem.Wpf.ViewModels;
 
 namespace TravelAgencyManagementSystem.Wpf;
@@ -15,12 +16,14 @@ public partial class MainWindow : Window
 {
     private readonly System.Windows.Threading.DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly MainViewModel _viewModel;
+    private readonly PasswordResetService _passwordReset;
 
-    public MainWindow(MainViewModel viewModel)
+    public MainWindow(MainViewModel viewModel, PasswordResetService passwordReset)
     {
         InitializeComponent();
 
         _viewModel = viewModel;
+        _passwordReset = passwordReset;
         DataContext = viewModel;
         _refresh.Tick += RefreshOrders;
         Loaded += (_, _) => _refresh.Start();
@@ -57,17 +60,40 @@ public partial class MainWindow : Window
         }
     }
 
+    private void PasswordConfirmation_OnPasswordChanged(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel viewModel && sender is PasswordBox passwordBox)
+            viewModel.PasswordConfirmation = passwordBox.Password;
+    }
+
+    private void ResetPassword_OnClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new PasswordResetWindow(_passwordReset, _viewModel.Email) { Owner = this };
+        dialog.ShowDialog();
+    }
+
+    private void ChangePassword_OnClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new ChangePasswordWindow(_viewModel) { Owner = this };
+        dialog.ShowDialog();
+    }
+
     private void SwitchModeButton_OnClick(
         object sender,
         RoutedEventArgs e)
     {
         PasswordInput.Clear();
+        PasswordConfirmationInput.Clear();
     }
 
     private void ViewModel_PropertyChanged(
         object? sender,
         PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(MainViewModel.PasswordConfirmation) &&
+            string.IsNullOrEmpty(_viewModel.PasswordConfirmation))
+            PasswordConfirmationInput.Clear();
+
         if (e.PropertyName == nameof(MainViewModel.Password) &&
             string.IsNullOrEmpty(_viewModel.Password) &&
             !string.IsNullOrEmpty(PasswordInput.Password))
