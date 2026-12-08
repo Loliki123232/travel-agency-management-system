@@ -10,6 +10,8 @@ public sealed class TripHistoryTests
 {
     [Theory]
     [InlineData(TripStatus.Draft, TripStatus.Rejected, "Нет мест")]
+    [InlineData(TripStatus.Confirmed, TripStatus.PaymentPending, "Клиент отправил оплату")]
+    [InlineData(TripStatus.PaymentPending, TripStatus.Paid, "Администратор подтвердил оплату")]
     [InlineData(TripStatus.Paid, TripStatus.Confirmed, "Отмена отметки об оплате администратором.")]
     public Task TransitionPersistsOnceAndIsVisibleToBothReaders(TripStatus before, TripStatus after, string reason) =>
         PostgresTestDatabase.RunAsync(async connectionString =>

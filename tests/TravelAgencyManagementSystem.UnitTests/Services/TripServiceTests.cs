@@ -401,6 +401,7 @@ public class TripServiceTests
     [Theory]
     [InlineData(false, TripStatus.Paid, "ACCESS_DENIED")]
     [InlineData(true, TripStatus.Confirmed, "INVALID_STATUS_TRANSITION")]
+    [InlineData(true, TripStatus.PaymentPending, "INVALID_STATUS_TRANSITION")]
     [InlineData(true, TripStatus.Paid, null)]
     public async Task ReversePayment_RequiresAdministratorAndPaidTrip(
         bool isAdmin, TripStatus status, string? error)
