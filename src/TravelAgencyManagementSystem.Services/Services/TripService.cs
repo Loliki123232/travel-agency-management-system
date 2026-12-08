@@ -252,7 +252,9 @@ public class TripService : ITripService
         if (trip is null) return new(false, "TRIP_NOT_FOUND");
         if (!actor.IsAdmin && trip.CustomerId != actor.Id)
             return new(false, "ACCESS_DENIED");
-        if (target is (TripStatus.Confirmed or TripStatus.Rejected) && !actor.IsAdmin)
+        if (target == TripStatus.PaymentPending && trip.CustomerId != actor.Id)
+            return new(false, "ACCESS_DENIED");
+        if (target is (TripStatus.Confirmed or TripStatus.Rejected or TripStatus.Paid) && !actor.IsAdmin)
             return new(false, "ACCESS_DENIED");
         if (reversePayment ? trip.Status != TripStatus.Paid : !TripStatusRules.CanTransition(trip.Status, target))
             return new(false, target == TripStatus.Cancelled

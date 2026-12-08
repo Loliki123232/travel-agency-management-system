@@ -376,6 +376,29 @@ public class TripServiceTests
     }
 
     [Theory]
+    [InlineData(false, TripStatus.Confirmed, TripStatus.PaymentPending, null)]
+    [InlineData(true, TripStatus.Confirmed, TripStatus.Paid, "INVALID_STATUS_TRANSITION")]
+    [InlineData(false, TripStatus.PaymentPending, TripStatus.Paid, "ACCESS_DENIED")]
+    [InlineData(false, TripStatus.PaymentPending, TripStatus.PaymentPending, "INVALID_STATUS_TRANSITION")]
+    [InlineData(true, TripStatus.PaymentPending, TripStatus.Paid, null)]
+    public async Task PaymentRequiresCustomerSubmissionAndAdministratorConfirmation(
+        bool isAdmin, TripStatus before, TripStatus after, string? error)
+    {
+        _customer.IsAdmin = isAdmin;
+        var trip = new Trip { Id = Guid.NewGuid(), CustomerId = _customer.Id, Status = before };
+        _tripRepositoryMock.Setup(r => r.GetByIdAsync(trip.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(trip);
+        _tripRepositoryMock.Setup(r => r.TryChangeStatusAsync(trip.Id, before, after, _customer.Id,
+            null, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var result = await _tripService.ChangeStatusAsync(trip.Id, _customer.Id, after);
+
+        Assert.Equal(error, result.ErrorCode);
+        Assert.Equal(error is null, result.Success);
+        Assert.Equal(error is null ? after : before, trip.Status);
+    }
+
+    [Theory]
     [InlineData(false, TripStatus.Paid, "ACCESS_DENIED")]
     [InlineData(true, TripStatus.Confirmed, "INVALID_STATUS_TRANSITION")]
     [InlineData(true, TripStatus.Paid, null)]

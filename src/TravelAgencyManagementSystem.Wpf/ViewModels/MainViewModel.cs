@@ -15,6 +15,7 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private long _adminTripsVersion;
+    private long _clientTripsVersion;
     private readonly IAuthService _authService;
     private readonly IHotelRepository _hotelRepository;
     private readonly ITransportRepository _transportRepository;
@@ -467,6 +468,7 @@ public partial class MainViewModel : ObservableObject
         var client = CurrentClient;
         var section = CurrentSection;
         var adminTripsVersion = _adminTripsVersion;
+        var clientTripsVersion = _clientTripsVersion;
         if (client is null || section is not ("Trips" or "Admin")) return;
 
         using var scope = _scopeFactory.CreateScope();
@@ -489,6 +491,7 @@ public partial class MainViewModel : ObservableObject
         }
         else
         {
+            if (clientTripsVersion != _clientTripsVersion) return;
             if (versions.SequenceEqual(Trips.Select(t => (t.Id, t.StoredStatus, t.StatusChangeCount)))) return;
             Trips.Clear();
             foreach (var row in rows) Trips.Add(new TripCardViewModel(row));
@@ -505,6 +508,7 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var trips = await _tripRepository.GetByCustomerIdAsync(CurrentClient.Id);
+            _clientTripsVersion++;
             Trips.Clear();
             foreach (var trip in trips)
                 Trips.Add(new TripCardViewModel(trip));
@@ -884,9 +888,9 @@ public partial class MainViewModel : ObservableObject
             }
 
             // Учебная имитация оплаты: банковский платёж не выполняется.
-            var result = await _tripService.ChangeStatusAsync(trip.Id, CurrentClient.Id, TripStatus.Paid);
+            var result = await _tripService.ChangeStatusAsync(trip.Id, CurrentClient.Id, TripStatus.PaymentPending);
             if (!result.Success) { SetTripMessage($"Операция отклонена: {result.ErrorCode}", true); await LoadTripsAsync(); return; }
-            SetTripMessage("Оплата отмечена в учебной системе. Реальное списание средств не выполнялось.", false);
+            SetTripMessage("Оплата отправлена на подтверждение администратора (учебный режим).", false);
             await LoadTripsAsync();
         }
         catch
@@ -907,7 +911,7 @@ public partial class MainViewModel : ObservableObject
 
     private async Task UpdateAdminTripPaymentAsync(Trip? trip, bool reversePayment)
     {
-        var expectedStatus = reversePayment ? TripStatus.Paid : TripStatus.Confirmed;
+        var expectedStatus = reversePayment ? TripStatus.Paid : TripStatus.PaymentPending;
         if (CurrentClient is not { IsAdmin: true } actor || trip?.Status != expectedStatus)
             return;
         if (reversePayment && System.Windows.MessageBox.Show(

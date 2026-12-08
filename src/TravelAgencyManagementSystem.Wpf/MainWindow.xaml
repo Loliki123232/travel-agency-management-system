@@ -1508,7 +1508,7 @@
                             <Border Background="White" CornerRadius="16" Padding="22" Margin="0,0,0,16">
                                 <StackPanel>
                                     <TextBlock Text="Бронирования" FontSize="18" FontWeight="Bold" Margin="0,0,0,6"/>
-                                    <TextBlock Text="После подтверждения брони можно подтвердить оплату. У оплаченного заказа сначала отмените оплату." TextWrapping="Wrap" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,12"/>
+                                    <TextBlock Text="Подтвердить оплату можно после того, как клиент её отправит. У оплаченного заказа сначала отмените оплату." TextWrapping="Wrap" Foreground="{StaticResource SecondaryTextBrush}" Margin="0,0,0,12"/>
                                     <WrapPanel Margin="0,0,0,12">
                                         <Button Content="Экспорт всех поездок CSV" Click="ExportAdminTripsCsvButton_OnClick" Padding="10,6" Margin="0,0,8,0"/>
                                         <Button Content="Экспорт всех поездок Excel" Click="ExportAdminTripsExcelButton_OnClick" Padding="10,6"/>
@@ -1528,6 +1528,7 @@
                                                                         <Style.Triggers>
                                                                             <DataTrigger Binding="{Binding Status}" Value="Draft"><Setter Property="Text" Value="Черновик"/></DataTrigger>
                                                                             <DataTrigger Binding="{Binding Status}" Value="Confirmed"><Setter Property="Text" Value="Подтверждена"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="PaymentPending"><Setter Property="Text" Value="Оплата ожидает подтверждения"/></DataTrigger>
                                                                             <DataTrigger Binding="{Binding Status}" Value="Paid"><Setter Property="Text" Value="Оплачена"/></DataTrigger>
                                                                             <DataTrigger Binding="{Binding Status}" Value="Cancelled"><Setter Property="Text" Value="Отменена"/></DataTrigger>
                                                                             <DataTrigger Binding="{Binding Status}" Value="Rejected"><Setter Property="Text" Value="Отклонена"/></DataTrigger>
@@ -1560,7 +1561,7 @@
                                                                                 <Setter Property="Content" Value="Подтвердить бронь"/>
                                                                                 <Setter Property="Visibility" Value="Visible"/>
                                                                             </DataTrigger>
-                                                                            <DataTrigger Binding="{Binding Status}" Value="Confirmed">
+                                                                            <DataTrigger Binding="{Binding Status}" Value="PaymentPending">
                                                                                 <Setter Property="Content" Value="Подтвердить оплату"/>
                                                                                 <Setter Property="Visibility" Value="Visible"/>
                                                                             </DataTrigger>
@@ -1577,6 +1578,7 @@
                                                                         <Style.Triggers>
                                                                             <DataTrigger Binding="{Binding Status}" Value="Draft"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                                                                             <DataTrigger Binding="{Binding Status}" Value="Confirmed"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Status}" Value="PaymentPending"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
                                                                         </Style.Triggers>
                                                                     </Style>
                                                                 </Button.Style>

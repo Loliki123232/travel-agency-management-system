@@ -6,7 +6,8 @@ public static class TripStatusRules
         (current, target) switch
         {
             (TripStatus.Draft, TripStatus.Confirmed or TripStatus.Rejected or TripStatus.Cancelled) => true,
-            (TripStatus.Confirmed, TripStatus.Paid or TripStatus.Cancelled) => true,
+            (TripStatus.Confirmed, TripStatus.PaymentPending or TripStatus.Cancelled) => true,
+            (TripStatus.PaymentPending, TripStatus.Paid or TripStatus.Cancelled) => true,
             _ => false
         };
 }

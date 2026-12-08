@@ -6,5 +6,6 @@ public enum TripStatus
     Confirmed,
     Paid,
     Cancelled,
-    Rejected
+    Rejected,
+    PaymentPending
 }

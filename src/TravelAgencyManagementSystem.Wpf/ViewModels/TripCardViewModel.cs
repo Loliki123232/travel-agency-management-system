@@ -39,6 +39,7 @@ public sealed class TripCardViewModel
         {
             TripStatus.Draft => "Черновик",
             TripStatus.Confirmed => "Подтверждена",
+            TripStatus.PaymentPending => "Оплата ожидает подтверждения",
             TripStatus.Paid => "Оплачена",
             TripStatus.Rejected => "Отклонена",
             TripStatus.Cancelled => "Отменена",
