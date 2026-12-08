@@ -16,9 +16,5 @@ public class Hotel
 
     public decimal BasePricePerNight { get; set; }
 
-    public static bool MatchesCity(string? city, string? destination) =>
-        !string.IsNullOrWhiteSpace(city) && !string.IsNullOrWhiteSpace(destination) &&
-        string.Equals(city.Trim(), destination.Trim(), StringComparison.OrdinalIgnoreCase);
-
     public ICollection<HotelService> Services { get; set; } = new List<HotelService>();
 }

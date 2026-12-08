@@ -107,7 +107,6 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedHotel))]
-    [NotifyPropertyChangedFor(nameof(VisibleTransports))]
     private HotelCardViewModel? _selectedHotel;
 
     public ObservableCollection<HotelCardViewModel> Hotels { get; } = [];
@@ -138,7 +137,6 @@ public partial class MainViewModel : ObservableObject
                 return [];
             return Hotels.Where(hotel =>
                 (HotelStarFilter <= 0 || hotel.Stars == HotelStarFilter + 2) &&
-                (SelectedTransport is null || Hotel.MatchesCity(hotel.City, SelectedTransport.ArrivalCity)) &&
                 MatchesCatalogFilter(hotel.City, HotelCityFilter) &&
                 (string.IsNullOrWhiteSpace(HotelServiceFilter) ||
                     hotel.ServiceDetails.Any(service => MatchesCatalogFilter(service.Name, HotelServiceFilter))) &&
@@ -158,7 +156,6 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelectedTransport))]
-    [NotifyPropertyChangedFor(nameof(VisibleHotels))]
     private TransportCardViewModel? _selectedTransport;
 
     public ObservableCollection<TransportCardViewModel> Transports { get; } = [];
@@ -181,7 +178,6 @@ public partial class MainViewModel : ObservableObject
 
     public IEnumerable<TransportCardViewModel> VisibleTransports => Transports.Where(transport =>
         (TransportTypeFilter <= 0 || (int)transport.Type == TransportTypeFilter - 1) &&
-        (SelectedHotel is null || Hotel.MatchesCity(SelectedHotel.City, transport.ArrivalCity)) &&
         MatchesCatalogFilter(transport.DepartureCity, TransportDepartureCityFilter) &&
         MatchesCatalogFilter(transport.ArrivalCity, TransportArrivalCityFilter) &&
         (DepartureDayFilter is null || transport.DepartureDate.ToLocalTime().Date == DepartureDayFilter.Value.Date));
@@ -977,7 +973,6 @@ public partial class MainViewModel : ObservableObject
                     "INVALID_DEPARTURE_DATE" => "Дата отправления уже прошла.",
                     "INVALID_NIGHTS" => "Количество ночей должно быть от 1 до 60.",
                     "PROFILE_INCOMPLETE" => "Перед бронированием заполните имя, фамилию, телефон и паспортные данные в профиле.",
-                    "HOTEL_DESTINATION_MISMATCH" => "Выберите отель в городе прибытия рейса.",
                     "CLIENT_NOT_FOUND" => "Профиль клиента не найден.",
                     "TRANSPORT_NOT_FOUND" or "TRANSPORT_UNAVAILABLE" => "Выбранный транспорт больше недоступен.",
                     "HOTEL_NOT_FOUND" => "Выбранный отель больше недоступен.",

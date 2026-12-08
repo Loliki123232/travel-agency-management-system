@@ -136,8 +136,6 @@ public class TripService : ITripService
 
         if (hotel is null)
             return new OperationResult(false, "HOTEL_NOT_FOUND");
-        if (!Hotel.MatchesCity(hotel.City, transport.ArrivalCity))
-            return new(false, "HOTEL_DESTINATION_MISMATCH");
 
         // 7. Проверяем выбранные услуги отеля.
 

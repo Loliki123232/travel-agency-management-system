@@ -378,7 +378,7 @@ public class TripServiceTests
     }
 
     [Fact]
-    public async Task BookingRequiresProfileAndHotelAtDestination()
+    public async Task BookingRequiresProfileButAllowsHotelInAnotherCity()
     {
         var request = CreateValidRequest();
         var phone = _customer.Phone;
@@ -387,9 +387,6 @@ public class TripServiceTests
 
         _customer.Phone = phone;
         _hotel.City = "Berlin";
-        Assert.Equal("HOTEL_DESTINATION_MISMATCH", (await _tripService.CreateAsync(request)).ErrorCode);
-
-        _hotel.City = " Prague ";
         var result = await _tripService.CreateAsync(request, _ => false);
         Assert.Equal("BOOKING_NOT_CONFIRMED", result.ErrorCode);
         _tripRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Trip>(), It.IsAny<CancellationToken>()), Times.Never);
