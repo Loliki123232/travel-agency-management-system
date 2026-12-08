@@ -235,8 +235,15 @@ public class TripService : ITripService
         CancellationToken cancellationToken = default) =>
         ChangeStatusAsync(tripId, actorId, TripStatus.Cancelled, cancellationToken);
 
-    public async Task<OperationResult> ChangeStatusAsync(Guid tripId, int actorId,
-        TripStatus target, CancellationToken cancellationToken = default, string? reason = null)
+    public Task<OperationResult> ChangeStatusAsync(Guid tripId, int actorId,
+        TripStatus target, CancellationToken cancellationToken = default, string? reason = null) =>
+        ChangeStatusCoreAsync(tripId, actorId, target, reason, reversePayment: false, cancellationToken);
+
+    public Task<OperationResult> ReversePaymentAsync(Guid tripId, int actorId, CancellationToken cancellationToken = default) =>
+        ChangeStatusCoreAsync(tripId, actorId, TripStatus.Confirmed, "Отмена отметки об оплате администратором.", reversePayment: true, cancellationToken);
+
+    private async Task<OperationResult> ChangeStatusCoreAsync(Guid tripId, int actorId,
+        TripStatus target, string? reason, bool reversePayment, CancellationToken cancellationToken)
     {
         if (tripId == Guid.Empty) return new(false, "INVALID_TRIP_ID");
         var actor = await _clientRepository.GetByIdAsync(actorId, cancellationToken);
@@ -247,7 +254,7 @@ public class TripService : ITripService
             return new(false, "ACCESS_DENIED");
         if (target is (TripStatus.Confirmed or TripStatus.Rejected) && !actor.IsAdmin)
             return new(false, "ACCESS_DENIED");
-        if (!TripStatusRules.CanTransition(trip.Status, target))
+        if (reversePayment ? trip.Status != TripStatus.Paid : !TripStatusRules.CanTransition(trip.Status, target))
             return new(false, target == TripStatus.Cancelled
                 ? "TRIP_CANNOT_BE_CANCELLED" : "INVALID_STATUS_TRANSITION");
         reason = reason?.Trim();

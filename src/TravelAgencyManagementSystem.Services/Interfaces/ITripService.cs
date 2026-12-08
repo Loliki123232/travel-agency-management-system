@@ -11,6 +11,8 @@ public interface ITripService
     Task<OperationResult> ChangeStatusAsync(Guid tripId, int actorId,
         TravelAgencyManagementSystem.Domain.Enums.TripStatus target, CancellationToken cancellationToken = default, string? reason = null);
 
+    Task<OperationResult> ReversePaymentAsync(Guid tripId, int actorId, CancellationToken cancellationToken = default);
+
     Task<OperationResult> CancelAsync(
         Guid tripId, int actorId,
         CancellationToken cancellationToken = default);

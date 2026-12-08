@@ -486,7 +486,7 @@ public partial class MainViewModel : ObservableObject
         }
         else
         {
-            if (versions.SequenceEqual(Trips.Select(t => (t.Id, t.StoredStatus, t.History.Count)))) return;
+            if (versions.SequenceEqual(Trips.Select(t => (t.Id, t.StoredStatus, t.StatusChangeCount)))) return;
             Trips.Clear();
             foreach (var row in rows) Trips.Add(new TripCardViewModel(row));
             HasTrips = Trips.Count > 0;
@@ -947,6 +947,33 @@ public partial class MainViewModel : ObservableObject
         catch
         {
             AdminMessage = "Не удалось изменить статус бронирования.";
+        }
+    }
+
+    [RelayCommand]
+    private async Task ReverseAdminTripPaymentAsync(Trip? trip)
+    {
+        if (CurrentClient is not { IsAdmin: true } actor || trip?.Status != TripStatus.Paid)
+            return;
+
+        if (System.Windows.MessageBox.Show(
+            System.Windows.Application.Current.MainWindow,
+            "Снять отметку об оплате и вернуть заказ в статус «Подтверждена»?",
+            "Отмена отметки об оплате", System.Windows.MessageBoxButton.YesNo,
+            System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            var result = await _tripService.ReversePaymentAsync(trip.Id, actor.Id);
+            await LoadAdminAsync();
+            AdminMessage = result.Success
+                ? "Отметка об оплате снята. Заказ снова подтверждён."
+                : "Отменить отметку не удалось. Проверьте текущий статус заказа.";
+        }
+        catch (Exception)
+        {
+            AdminMessage = "Не удалось сохранить отмену оплаты. Проверьте подключение к базе.";
         }
     }
 

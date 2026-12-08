@@ -376,6 +376,31 @@ public class TripServiceTests
     }
 
     [Theory]
+    [InlineData(false, TripStatus.Paid, "ACCESS_DENIED")]
+    [InlineData(true, TripStatus.Confirmed, "INVALID_STATUS_TRANSITION")]
+    [InlineData(true, TripStatus.Paid, null)]
+    public async Task ReversePayment_RequiresAdministratorAndPaidTrip(
+        bool isAdmin, TripStatus status, string? error)
+    {
+        _customer.IsAdmin = isAdmin;
+        var trip = new Trip { Id = Guid.NewGuid(), CustomerId = _customer.Id, Status = status };
+        _tripRepositoryMock.Setup(r => r.GetByIdAsync(trip.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(trip);
+        _tripRepositoryMock.Setup(r => r.TryChangeStatusAsync(trip.Id, TripStatus.Paid,
+            TripStatus.Confirmed, _customer.Id, It.Is<string?>(reason => !string.IsNullOrEmpty(reason)),
+            It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var result = await _tripService.ReversePaymentAsync(trip.Id, _customer.Id);
+
+        Assert.Equal(error, result.ErrorCode);
+        Assert.Equal(error is null, result.Success);
+        Assert.Equal(error is null ? TripStatus.Confirmed : status, trip.Status);
+        _tripRepositoryMock.Verify(r => r.TryChangeStatusAsync(trip.Id, TripStatus.Paid,
+            TripStatus.Confirmed, _customer.Id, It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            error is null ? Times.Once() : Times.Never());
+    }
+
+    [Theory]
     [InlineData(false, "Причина", "ACCESS_DENIED")]
     [InlineData(true, "   ", "REJECTION_REASON_REQUIRED")]
     [InlineData(true, "Причина", null)]

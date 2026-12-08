@@ -9,7 +9,7 @@ public sealed class TripCardViewModel
     public TripCardViewModel(Trip trip)
     {
         StoredStatus = trip.Status;
-        History = trip.History.OrderBy(change => change.Id).ToArray();
+        StatusChangeCount = trip.History.Count;
         Id = trip.Id;
         Route = $"{trip.FromCity} — {trip.ToCity}";
         TransportName = trip.Transport?.Type switch
@@ -49,7 +49,7 @@ public sealed class TripCardViewModel
     }
 
     public TripStatus StoredStatus { get; }
-    public IReadOnlyList<TripStatusChange> History { get; }
+    internal int StatusChangeCount { get; }
     public Guid Id { get; }
     public string Route { get; }
     public string TransportName { get; }

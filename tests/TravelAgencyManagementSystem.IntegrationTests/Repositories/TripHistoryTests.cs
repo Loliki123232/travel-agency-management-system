@@ -8,8 +8,10 @@ namespace TravelAgencyManagementSystem.IntegrationTests.Repositories;
 
 public sealed class TripHistoryTests
 {
-    [Fact]
-    public Task RejectionPersistsOnceAndIsVisibleToBothReaders() =>
+    [Theory]
+    [InlineData(TripStatus.Draft, TripStatus.Rejected, "Нет мест")]
+    [InlineData(TripStatus.Paid, TripStatus.Confirmed, "Отмена отметки об оплате администратором.")]
+    public Task TransitionPersistsOnceAndIsVisibleToBothReaders(TripStatus before, TripStatus after, string reason) =>
         PostgresTestDatabase.RunAsync(async connectionString =>
         {
             var options = new DbContextOptionsBuilder<TourDbContext>().UseNpgsql(connectionString).Options;
@@ -23,12 +25,12 @@ public sealed class TripHistoryTests
             {
                 Id = Guid.NewGuid(), CustomerId = customer.Id, Hotel = new Hotel { Name = "Test" },
                 Transport = new Transport { DepartureDate = DateTime.UtcNow, ArrivalDate = DateTime.UtcNow.AddHours(2) },
-                DepartureDate = DateTime.UtcNow, Status = TripStatus.Draft
+                DepartureDate = DateTime.UtcNow, Status = before
             };
             var repository = new TripRepository(writer);
             await repository.AddAsync(trip);
-            Assert.True(await repository.TryChangeStatusAsync(trip.Id, TripStatus.Draft, TripStatus.Rejected, actor.Id, "Нет мест"));
-            Assert.False(await repository.TryChangeStatusAsync(trip.Id, TripStatus.Draft, TripStatus.Confirmed, actor.Id, null));
+            Assert.True(await repository.TryChangeStatusAsync(trip.Id, before, after, actor.Id, reason));
+            Assert.False(await repository.TryChangeStatusAsync(trip.Id, before, after, actor.Id, reason));
 
             await using var reader = new TourDbContext(options);
             var reads = new TripRepository(reader);
@@ -36,11 +38,11 @@ public sealed class TripHistoryTests
             var administrative = Assert.Single(await reads.GetAllAsync());
             foreach (var saved in new[] { personal, administrative })
             {
-                Assert.Equal(TripStatus.Rejected, saved.Status);
+                Assert.Equal(after, saved.Status);
                 var change = Assert.Single(saved.History);
                 Assert.Equal(actor.Id, change.ActorId);
-                Assert.Equal("Нет мест", change.Reason);
-                Assert.Equal(TripStatus.Draft, change.PreviousStatus);
+                Assert.Equal(reason, change.Reason);
+                Assert.Equal(before, change.PreviousStatus);
                 Assert.Equal(saved.Status, change.Status);
             }
         });
