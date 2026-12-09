@@ -3,8 +3,8 @@
 
 **Тема курсового проекта:** «Разработка системы управления туристическим агентством»
 
-**МДК:** 02.02 «Инструментальные средства разработки программного обеспечения»  
-**Стек:** C# / .NET 9, Git  
+**МДК:** 02.02 «Инструментальные средства разработки программного обеспечения»
+**Стек:** C# / .NET 11, Git
 **Тип приложения:** Настольное WPF-приложение
 
 ---
@@ -39,1303 +39,302 @@ git checkout -b Docs/project-artifacts
 
 ## 2.1. Назначение системы
 
-Разрабатываемая программная система предназначена для автоматизации деятельности турагентства.
+Система автоматизирует оформление поездок туристическим агентством. Клиент регистрируется, входит в личный кабинет, заполняет контактные и паспортные данные, выбирает рейс, отель и услуги. Перед сохранением система показывает разбивку стоимости и предлагает подтвердить заказ. Клиент видит свои поездки и их текущие статусы.
 
-Пользователь системы должен иметь возможность:
-
-- зарегистрироваться и войти в систему;
-- указать паспортные данные и контактную информацию;
-- указать способ оплаты;
-- выбрать тип транспорта (самолёт, поезд, автобус, корабль);
-- указать города отправления и назначения;
-- получить расчёт расстояния между городами;
-- получить расчёт стоимости поездки на транспорте;
-- выбрать отель по количеству звёзд;
-- выбрать дополнительные услуги отеля (питание, удобства, экскурсии);
-- оформить и сохранить поездку;
-- просматривать историю своих поездок.
-
-Администратор должен иметь возможность:
-
-- войти в систему под учётной записью администратора;
-- просматривать список клиентов, редактировать и удалять;
-- просматривать список отелей, редактировать и удалять;
-- просматривать все поездки;
-- экспортировать данные в CSV и Excel.
-
----
+Администратор управляет клиентами, ролями, отелями, услугами, рейсами и заказами. Он может подтвердить или отклонить бронь, отменить заказ, подтвердить или отменить учебную оплату и просмотреть историю статусов. Историю статусов видит администратор. Клиент и администратор могут выгружать доступные им поездки в CSV и XLSX.
 
 ## 2.2. Основные объекты предметной области
 
-В системе выделены следующие основные сущности:
+| Сущность | Назначение |
+|---|---|
+| `Customer` | Учётная запись, профиль и роль `IsAdmin` |
+| `Transport` | Рейс, тип транспорта, города, расписание, тариф и опциональное расстояние маршрута |
+| `Hotel` | Отель, категория, город, адрес, описание и цена за ночь |
+| `HotelService` | Дополнительная услуга отеля |
+| `Trip` | Заказ клиента, выбранный рейс и отель, ночи, стоимость и текущий статус |
+| `TripHotelService` | Выбранная услуга и её цена на момент бронирования |
+| `TripStatusChange` | Запись о переходе статуса, времени, инициаторе и причине |
+| `PaymentMethod` | Имя держателя, последние четыре цифры карты и срок её действия |
 
-- клиент;
-- способ оплаты;
-- рейс (транспорт);
-- отель;
-- услуга отеля;
-- поездка;
-- администратор.
+Типы транспорта — самолёт, поезд, автобус и корабль. Категории услуг — питание, удобства и экскурсии.
 
-Типы транспорта:
+## 2.3. Границы проекта и уточнения ТЗ
 
-- самолёт;
-- поезд;
-- автобус;
-- корабль.
+| Требование или уточнение | Реализация |
+|---|---|
+| Регистрация и доступ | Регистрация создаёт клиента без прав администратора. Пароли хешируются BCrypt. При регистрации вводится подтверждение пароля |
+| Личный кабинет | Имя, фамилия, телефон и паспортные данные проходят проверку формата. Без корректного профиля оформление и оплата блокируются |
+| Каталоги и города | В каталоге отелей есть фильтры по звёздам, городу, цене и услуге. В каталоге транспорта — по типу, городам и дате. По уточнению заказчика отель и рейс выбираются независимо |
+| Оплата и статусы | Клиент отправляет учебную оплату. Администратор подтверждает только отправленную оплату. Отменить можно подтверждённую оплату |
+| Восстановление пароля | Приложение отправляет одноразовый код через настроенный SMTP. При отсутствии настройки сообщает, что почта недоступна |
+| Защита и ограничения | Банковского шлюза и реальных списаний нет. Система проверяет формат контактов и паспорта без внешней проверки их подлинности |
 
-Категории услуг отеля: 
-
-- питание;
-- удобства;
-- экскурсии.
-
----
-
-## 2.3. Границы проекта
-
-### В систему входит
-
-1. Регистрация и аутентификация клиентов.
-2. Аутентификация администраторов.
-3. Ведение каталога отелей и их услуг.
-4. Ведение списка рейсов по типам транспорта.
-5. Расчёт расстояния между городами через внешний сервис.
-6. Расчёт стоимости поездки на транспорте.
-7. Расчёт стоимости проживания с учётом выбранных услуг.
-8. Оформление поездки.
-9. Просмотр истории поездок клиента.
-10. Экспорт данных в CSV и Excel.
-11. Хранение информации о клиентах.
-
-### В систему не входит
-
-В рамках курсового проекта не реализуются:
-
-- реальные банковские платежи;
-- интеграция с платёжными шлюзами;
-- хранение CVV и полных номеров карт;
-- интеграция с внешними системами бронирования;
-- отправка SMS и email;
-- мобильное приложение;
-- онлайн-оплата.
-
-Эти функции могут быть добавлены при дальнейшем развитии проекта.
-
----
+Клиентское приложение — настольное, для Windows. Внешней системы бронирования и мобильного клиента нет. SMTP используется для восстановления пароля. Реальная доставка зависит от настройки почтового сервера.
 
 # 3. Реестр проектных артефактов
 
-Для проекта сформирован следующий перечень артефактов.
+| Артефакт | Расположение |
+|---|---|
+| Область проекта и перечень модулей | [Область проекта](project-artifacts/project-scope.md), [Модули](project-artifacts/modules.md) |
+| Архитектурная схема и зависимости | [Архитектура](project-artifacts/architecture.md), [Зависимости](project-artifacts/dependencies.md) |
+| Контракты и исходный код DTO | [Материалы проектирования контрактов](project-artifacts/contracts.md), [Contracts](../src/TravelAgencyManagementSystem.Contracts) |
+| Запуск и конфигурация | [README](../README.md), [run.ps1](../run.ps1), [docker-compose.yml](../docker-compose.yml), [шаблон .env](../.env.example) |
+| Тестовая стратегия и тесты | [Тестовая стратегия](project-artifacts/testing.md), [tests](../tests) |
+| Правила Git и отчёт этапа 2 | [Правила Git](project-artifacts/version-control.md), [Этап 2](Etap_2.md) |
+| Журнал решений | [ADR](project-artifacts/decisions) |
 
-| № | Артефакт | Назначение | Расположение |
-|---:|---|---|---|
-| 1 | Описание назначения и границ проекта | Определяет функции и ограничения системы | `docs/project-artifacts/project-scope.md` |
-| 2 | Перечень модулей | Описывает состав системы и ответственность модулей | `docs/project-artifacts/modules.md` |
-| 3 | Архитектурная схема | Показывает структуру и связи модулей | `docs/project-artifacts/architecture.md` |
-| 4 | Перечень зависимостей | Фиксирует внутренние и внешние зависимости | `docs/project-artifacts/dependencies.md` |
-| 5 | Контракты взаимодействия | Определяет правила обмена между модулями | `docs/project-artifacts/contracts.md` |
-| 6 | DTO | Определяет структуры передаваемых данных | `src/TourApp.Contracts/` |
-| 7 | Инструкция сборки и запуска | Позволяет другому разработчику запустить проект | `README.md` |
-| 8 | Тестовая стратегия | Определяет порядок проверки системы | `docs/project-artifacts/testing.md` |
-| 9 | Правила работы с Git | Определяет правила ветвления и коммитов | `docs/project-artifacts/version-control.md` |
-| 10 | Журнал технических решений | Фиксирует значимые архитектурные решения | `docs/decisions/` |
-
----
+Файлы в `project-artifacts` фиксируют проектные материалы. Фактические названия проектов, контракты и поведение текущей сборки приведены ниже.
 
 # 4. Перечень модулей системы
 
-В проекте выделено четыре основных функциональных модуля.
+В отчёте используются четыре функциональные области. Они объединяют классы по назначению.
 
-| Модуль | Ответственность |
+| Область | Основные компоненты |
 |---|---|
-| `CustomerModule` | Регистрация, аутентификация, хранение данных клиентов и способов оплаты |
-| `CatalogModule` | Хранение информации об отелях, услугах и рейсах |
-| `RentalModule` | Создание и управление поездками, расчёт стоимости |
-| `DeliveryModule` | Расчёт расстояния между городами через внешний сервис |
+| Учётные записи | `AuthService`, `PasswordResetService`, `ClientRepository`, `PaymentMethodRepository` |
+| Каталоги | `HotelRepository`, `TransportRepository`, карточки и фильтры WPF |
+| Поездки | `TripService`, `TripStatusRules`, `TripRepository`, сервисы расчёта стоимости |
+| Расстояния и внешние вызовы | `IDistanceService`, `DistanceService`, Nominatim и OSRM |
 
----
+Пароли хранятся в виде хешей BCrypt. Восстановление использует восьмизначный код с ограничением времени и числа попыток. Для операций с заказом сервис сверяет роль или владельца заказа. При просмотре карточек WPF периодически обновляет статусы из базы.
 
-## 4.1. CustomerModule
+## 4.1. Учётные записи
 
-Отвечает за работу с клиентами.
+`AuthService` регистрирует, аутентифицирует и меняет пароли. `PasswordResetService` управляет кодами восстановления. Администратор может изменить роль другого пользователя. Свою роль через интерфейс изменить нельзя.
 
-- Основные функции:
-- регистрация клиента с хешированием пароля (BCrypt);
-- аутентификация клиента и администратора;
-- получение и изменение данных клиента;
-- хранение способов оплаты (маскированный номер, без CVV);
-- просмотр истории поездок;
-- проверка уникальности email.
+## 4.2. Каталоги
 
-Пример роли пользователя:
+Репозитории отелей и транспорта читают и сохраняют справочники. В WPF клиент видит фильтры и карточки. Администратор редактирует карточки отелей, услуги, рейсы, тарифы и расписание.
 
-```text
-Client
-Admin
-```
+## 4.3. Поездки
 
-Пример состояния способа оплаты:
+`TripService` проверяет профиль клиента и выбранные данные, рассчитывает стоимость, передаёт её для подтверждения и сохраняет бронь. Изменения статусов записываются с указанием времени и инициатора.
 
-```text
-Unverified
-Verified
-Expired
-```
----
+## 4.4. Внешние вызовы
 
-## 4.2. CatalogModule
-
-Отвечает за каталог отелей и рейсов.
-
-Основные функции:
-
-- получение списка отелей;
-- получение информации об отеле с услугами;
-- получение списка рейсов по типу транспорта;
-- изменение данных отеля и рейса;
-- управление услугами отеля (питание, удобства, экскурсии);
-- фильтрация отелей по количеству звёзд.
-
-Пример категорий услуг отеля:
-
-```text
-Meal
-Amenity
-Excursion
-```
-
-Пример типов транспорта:
-
-```text
-Plane
-Train
-Bus
-Ship
-```
-
-Пример категорий услуг отеля:
-
-```text
-ThreeStars
-FourStars
-FiveStars
-```
-
----
-
-## 4.3. RentalModule
-
-Отвечает за оформление и управление поездками.
-
-Основные функции:
-
-- создание черновика поездки;
-- расчёт стоимости транспорта;
-- расчёт стоимости отеля с услугами;
-- подтверждение поездки;
-- отмена поездки;
-- просмотр поездок клиента;
-- проверка доступности услуг.
-
-Пример состояний поездки:
-
-```text
-Draft
-Confirmed
-Paid
-Cancelled
-```
-
-Модуль взаимодействует с:
-
-```text
-CustomerModule
-CatalogModule
-DeliveryModule
-```
-
----
-
-## 4.4. DeliveryModule
-
-Отвечает за расчёт расстояния между городами
-
-Основные функции:
-
-- геокодинг городов через Nominatim;
-- построение маршрута через OSRM;
-- возврат расстояния в километрах;
-- кэширование результатов;
-- троттлинг запросов (1 запрос в секунду для Nominatim).
-
-Пример результата:
-
-```text
-Москва → Санкт-Петербург = 705 км
-```
-
-Пример состояний запроса к внешнему сервису:
-
-```text
-Success
-CityNotFound
-ServiceUnavailable
-```
-
----
+`DistanceService` обращается к Nominatim и OSRM, когда в каталоге нет заданной длины маршрута. `SmtpPasswordResetEmail` отправляет коды восстановления при настроенной почте.
 
 # 5. Архитектурная схема
 
-Для проекта выбрана модульная архитектура.
-
 ```mermaid
 flowchart TD
-    WPF["TourApp.Wpf<br/>Views + ViewModels"]
-    Services["TourApp.Services"]
-    Customer["CustomerModule"]
-    Catalog["CatalogModule"]
-    Rental["RentalModule"]
-    Infra["TourApp.Infrastructure<br/>DeliveryModule / DistanceService"]
-    Nominatim["Nominatim API"]
-    OSRM["OSRM API"]
-    Data["TourApp.Data<br/>Repositories / TourDbContext"]
-    PG[("PostgreSQL")]
-    Domain["TourApp.Domain<br/>(сущности, enum'ы)"]
-    Contracts["TourApp.Contracts<br/>(DTO, Requests)"]
-
-    WPF -- "DI + DTO" --> Services
-    Services --- Customer
-    Services --- Catalog
-    Services --- Rental
-    Customer --> Rental
-    Catalog --> Rental
-    Rental -- "вызывает" --> Infra
-    Infra --> Nominatim
-    Infra --> OSRM
-    Infra -- "Services → Data" --> Data
-    Data --> PG
-
-    Domain -. "используется всеми" .- WPF
-    Domain -. "используется всеми" .- Services
-    Domain -. "используется всеми" .- Data
-    Domain -. "используется всеми" .- Infra
-
-    Contracts -. "используется WPF" .- WPF
-    Contracts -. "используется Services" .- Services
+    WPF["Wpf: представления, ViewModel, DI"] --> Services["Services: бизнес-операции и интерфейсы"]
+    WPF --> Data["Data: реализации репозиториев и EF Core"]
+    WPF --> Infrastructure["Infrastructure: HTTP и SMTP"]
+    Services --> Contracts["Contracts: запросы и результаты"]
+    Services --> Domain["Domain: сущности и правила"]
+    Data --> Services
+    Data --> Domain
+    Infrastructure --> Services
+    Data --> PostgreSQL[("PostgreSQL 17")]
+    Infrastructure --> APIs["Nominatim, OSRM и SMTP"]
 ```
 
-Центральным модулем бизнес-процесса является `RentalModule`.
+WPF собирает зависимости при запуске. `Services` определяет интерфейсы репозиториев и внешних сервисов. Их реализации подключаются через DI. Обращения к PostgreSQL идут через EF Core и Npgsql.
 
-При создании заказа он:
-
-1. получает данные клиента из CustomerModule;
-2. получает данные о рейсе (тип транспорта, города, дата) из CatalogModule;
-3. получает данные об отеле и его услугах из CatalogModule;
-4. рассчитывает расстояние между городами через DeliveryModule;
-5. рассчитывает стоимость транспорта через ITransportPricingService;
-6. рассчитывает стоимость отеля с учётом выбранных услуг через IHotelPricingService;
-7. создаёт поездку и сохраняет её через ITripRepository в TourApp.Data.
-
----
-
-# 6. Предполагаемая структура решения
+# 6. Структура решения
 
 ```text
-TourApp/
-│
+TravelAgencyManagementSystem.sln
 ├── src/
-│   │
-│   ├── TourApp.Domain/          ← сущности (Model)
-│   ├── TourApp.Contracts/       ← DTO, запросы, результаты, маппинг
-│   ├── TourApp.Data/            ← EF Core, DbContext, репозитории
-│   ├── TourApp.Services/        ← бизнес-логика
-│   ├── TourApp.Infrastructure/  ← внешние API (Nominatim, OSRM)
-│   └── TourApp.Wpf/             ← UI + ViewModels
-│
+│   ├── TravelAgencyManagementSystem.Domain/
+│   ├── TravelAgencyManagementSystem.Contracts/
+│   ├── TravelAgencyManagementSystem.Services/
+│   ├── TravelAgencyManagementSystem.Data/
+│   ├── TravelAgencyManagementSystem.Infrastructure/
+│   └── TravelAgencyManagementSystem.Wpf/
 ├── tests/
-│   │
-│   ├── TourApp.UnitTests/
-│   └── TourApp.IntegrationTests/
-│
-├── docs/
-│   │
-│   └── project-artifacts/
-│       │
-│       ├── project-scope.md
-│       ├── modules.md
-│       ├── architecture.md
-│       ├── dependencies.md
-│       ├── contracts.md
-│       ├── testing.md
-│       ├── version-control.md
-│       │
-│       └── decisions/
-│           ├── ADR-001-layered-architecture.md
-│           ├── ADR-002-mvvm.md
-│           ├── ADR-003-ef-core.md
-│           └── ADR-004-dto-layer.md
-│
-├── .gitignore
-├── .editorconfig
-├── README.md
-└── TourApp.sln
+│   ├── TravelAgencyManagementSystem.UnitTests/
+│   └── TravelAgencyManagementSystem.IntegrationTests/
+├── Docs/
+├── docker-compose.yml
+├── run.ps1
+└── README.md
 ```
-
----
 
 # 7. Внутренние зависимости
 
-Внутренние зависимости определяют взаимодействие проектов внутри решения.
+| Проект | Прямые ссылки в `.csproj` |
+|---|---|
+| Domain, Contracts | Самостоятельные проекты |
+| Services | Domain, Contracts |
+| Data | Domain, Services |
+| Infrastructure | Services |
+| Wpf | Contracts, Services, Data, Infrastructure |
+| UnitTests | Domain, Services, Infrastructure |
+| IntegrationTests | Data, Services, Infrastructure |
 
-```mermaid
-flowchart TD
-    Wpf["TourApp.Wpf"]
-    Services["TourApp.Services"]
-    Infra["TourApp.Infrastructure"]
-    Data["TourApp.Data"]
-    Domain["TourApp.Domain"]
-    Contracts["TourApp.Contracts"]
-
-    Wpf --> Services
-    Services --> Data
-    Services --> Infra
-    Data --> Domain
-    Infra --> Domain
-
-    Wpf -. "используется" .-> Contracts
-    Services -. "используется" .-> Contracts
-    Infra -. "используется" .-> Contracts
-```
-
-При этом бизнес-модули не должны напрямую обращаться к внутренним классам друг друга.
-
-Взаимодействие выполняется через публичные интерфейсы, зарегистрированные в DI.
-
-Например, RentalModule получает данные об отеле для поездки:
-
-```mermaid
-flowchart TD
-    Rental["RentalModule"]
-    IHotelRepo["IHotelRepository<br/>(интерфейс)"]
-    Catalog["CatalogModule<br/>(реализация в TourApp.Data)"]
-
-    Rental --> IHotelRepo
-    IHotelRepo --> Catalog
-```
-
-Это позволяет уменьшить связанность модулей.
-
----
+Например, `TripService` получает отель через `IHotelRepository`. Интерфейс находится в Services, реализация — в Data. Аналогично `DistanceService` реализует контракт Services в Infrastructure.
 
 # 8. Внешние зависимости
 
-На этапе проектирования предполагается использование следующих внешних компонентов.
-
-| Зависимость | Версия | Назначение |
+| Компонент | Версия или конфигурация | Назначение |
 |---|---|---|
-| .NET | 9.0 | Платформа выполнения |
-| WPF | входит в .NET 9 | Клиентский интерфейс |
-| Entity Framework Core | 9.0 | Доступ к данным |
-| Npgsql.EntityFrameworkCore.PostgreSQL | 9.0 | Провайдер EF Core для PostgreSQL |
-| PostgreSQL | 16+ | Хранение данных |
-| CommunityToolkit.Mvvm | 8.3+ | MVVM без бойлерплейта |
-| Microsoft.Extensions.Hosting | 9.0 | DI, конфигурация, логирование |
-| MaterialDesignThemes | 5.x | Стили и темы WPF |
-| BCrypt.Net-Next | 4.0+ | Хеширование паролей |
-| Microsoft.Extensions.Http | 9.0 | IHttpClientFactory для внешних API |
-| FluentValidation | 11.x | Валидация DTO |
-| Nominatim (OpenStreetMap) | REST API | Внешний API геокодинга |
-| OSRM | REST API | Внешний API маршрутизации |
-| xUnit | 2.9+ | Модульное тестирование |
-| Moq | 4.x | Мокирование в тестах |
-| FluentAssertions | 6.x | Удобные assert'ы |
-| Testcontainers.PostgreSql | 3.x | Интеграционные тесты на реальной БД |
-| Git | 2.40+ | Контроль версий |
+| .NET и WPF | `net11.0`, для WPF — `net11.0-windows` | Выполнение приложения и интерфейс Windows |
+| EF Core и Npgsql EF Core | 11.0.0 | Доступ к PostgreSQL и миграции |
+| PostgreSQL | `postgres:17-bookworm` в Docker Compose | Постоянное хранилище |
+| CommunityToolkit.Mvvm | 8.4.2 | Наблюдаемые свойства и команды WPF |
+| Microsoft.Extensions.Hosting / Http | 11.0.0 | DI, конфигурация приложения и HTTP-клиенты |
+| BCrypt.Net-Next | 4.0.3 | Хеширование паролей и кодов восстановления |
+| Nominatim и OSRM | HTTP API | Геокодинг и дорожные расстояния |
+| SMTP | Сервер с STARTTLS, параметры из окружения | Доставка кода восстановления |
+| xUnit, Moq, FluentAssertions | 2.9.3, 4.21.0, 8.11.0 | Модульные тесты |
+| Testcontainers.PostgreSql | 4.17.0 | Запуск PostgreSQL для интеграционных тестов |
 
-Конкретные версии библиотек фиксируются в файлах `.csproj`.
-
----
+Источники версий — файлы проектов и [docker-compose.yml](../docker-compose.yml).
 
 # 9. Основные DTO проекта
 
-Для передачи данных между слоями и модулями создаются DTO.
+| Контракт | Поля и роль |
+|---|---|
+| `LoginRequest`, `RegisterRequest` | `Email`, `Password`. При регистрации подтверждение сравнивается в WPF |
+| `LoginResult` | `Success`, `Client`, `ErrorCode` |
+| `RegisterResult` | `Success`, `ClientId`, `ErrorCode` |
+| `ClientDto` | `Id`, `Email`, имя, фамилия, отчество, телефон, паспортные данные, `IsAdmin` |
+| `CreateTripRequest` | `ClientId`, `FlightId` — ID рейса, `TransportType`, `FromCity`, `ToCity`, `DepartureDate`, `Nights`, `HotelId`, `SelectedServiceIds` |
+| `TripPriceQuote` | Ночи, стоимость транспорта, проживания и услуг, итоговая сумма и признак расчёта расстояния по прямой |
+| `CalculateDistanceRequest` | `FromCity`, `ToCity`, `UseRoadNetwork` |
+| `CalculateDistanceResult` | `Success`, `DistanceKm`, `ErrorCode` |
+| `OperationResult` | `Success`, `ErrorCode` |
 
-## 9.1. ClientDto
-
-```csharp
-public record ClientDto(
-    int Id,
-    string Email,
-    string FirstName,
-    string LastName,
-    string MiddleName,
-    string Phone,
-    bool IsAdmin
-);
-```
-
----
-
-## 9.2. LoginRequest
-
-```csharp
-public record LoginRequest(
-    string Email,
-    string Password
-);
-```
-
----
-
-## 9.3. RegisterRequest
-
-```csharp
-public record RegisterRequest(
-    string Email,
-    string Password
-);
-```
-
----
-
-## 9.4. LoginResult
-
-```csharp
-public record LoginResult(
-    bool Success,
-    ClientDto? Client,
-    string? ErrorCode
-);
-```
-
----
-
-## 9.5. RegisterResult
-
-```csharp
-public record RegisterResult(
-    bool Success,
-    int? ClientId,
-    string? ErrorCode
-);
-```
-
----
-
-## 9.6. FlightDto
-
-```csharp
-public record FlightDto(
-    Guid Id,
-    string TransportType,
-    string FromCity,
-    string ToCity,
-    decimal Price,
-    DateTime DepartureTime
-);
-```
-
----
-
-## 9.7. HotelDto
-
-```csharp
-public record HotelDto(
-    Guid Id,
-    string Name,
-    int Stars,
-    decimal BasePricePerNight,
-    IReadOnlyList<HotelServiceDto> Services
-);
-```
-
----
-
-## 9.8. HotelServiceDto
-
-```csharp
-public record HotelServiceDto(
-    Guid Id,
-    string Name,
-    string Category,
-    decimal Price
-);
-```
-
----
-
-## 9.9. PaymentMethodDto
-
-```csharp
-public record PaymentMethodDto(
-    int Id,
-    string CardNumberMasked,
-    string ExpiresAt
-);
-```
-
----
-
-## 9.10. CreateTripRequest
-
-```csharp
-public record CreateTripRequest(
-    int ClientId,
-    string TransportType,
-    string FromCity,
-    string ToCity,
-    DateTime DepartureDate,
-    int Nights,
-    Guid HotelId,
-    IReadOnlyList<Guid> SelectedServiceIds
-);
-```
-
----
-
-## 9.11. TripDto
-
-```csharp
-public record TripDto(
-    Guid Id,
-    int ClientId,
-    string TransportType,
-    string FromCity,
-    string ToCity,
-    decimal TransportPrice,
-    decimal HotelPrice,
-    decimal TotalPrice,
-    DateTime DepartureDate,
-    int Nights,
-    string Status
-);
-```
-
----
-
-## 9.12. CalculateDistanceRequest
-
-```csharp
-public record CalculateDistanceRequest(
-    string FromCity,
-    string ToCity
-);
-```
-
----
-
-## 9.13. CalculateDistanceResult
-
-```csharp
-public record CalculateDistanceResult(
-    bool Success,
-    double? DistanceKm,
-    string? ErrorCode
-);
-```
-
----
-
-## 9.14. OperationResult
-
-```csharp
-public record OperationResult(
-    bool Success,
-    string? ErrorCode
-);
-```
-
----
-
-## 9.15. UpdateClientRequest
-
-```csharp
-public record UpdateClientRequest(
-    int Id,
-    string FirstName,
-    string LastName,
-    string MiddleName,
-    string Phone
-);
-```
-
----
-
-## 9.16. UpdateHotelRequest
-
-```csharp
-public record UpdateHotelRequest(
-    Guid Id,
-    string Name,
-    int Stars,
-    decimal BasePricePerNight
-);
-```
-
----
+Результат сохранения заказа передаётся как `OperationResult`. Список и карточки поездок загружаются отдельно. Источники контрактов находятся в [Contracts/DTOs](../src/TravelAgencyManagementSystem.Contracts/DTOs).
 
 # 10. Описание API
 
-Клиентское приложение (WPF) не взаимодействует с системой через HTTP API. Серверная часть в проекте отсутствует: приложение настольное, все вызовы выполняются внутри процесса через интерфейсы, зарегистрированные в DI-контейнере.
+Экран WPF вызывает интерфейсы и сервисы внутри процесса. Собственного HTTP-сервера в проекте нет.
 
-Под «API» в проекте понимаются публичные интерфейсы слоёв `TourApp.Services` и `TourApp.Data`, а также внешние HTTP API (Nominatim и OSRM), которые вызывает `TourApp.Infrastructure`.
+| Точка входа | Назначение |
+|---|---|
+| `IAuthService.LoginAsync`, `RegisterAsync`, `ChangePasswordAsync` | Вход, регистрация, смена пароля |
+| `PasswordResetService.RequestAsync`, `ResetAsync` | Выдача кода и установка нового пароля |
+| `IDistanceService.GetDistanceKmAsync` | Получение расстояния |
+| `ITransportPricingService.CalculateAtRate` | Стоимость по тарифу выбранного рейса |
+| `IHotelPricingService.CalculateTotal` | Проживание и услуги |
+| `ITripService.CreateAsync`, `ChangeStatusAsync`, `CancelAsync`, `ReversePaymentAsync` | Создание заказа и изменение статуса |
+| `ITransportRepository.FindAsync`, `IHotelRepository.GetWithServicesAsync` | Чтение каталогов |
 
-Предполагаются следующие основные точки взаимодействия.
-
-| Метод | Интерфейс | Назначение |
-|---|---|---|
-| `LoginAsync` / `RegisterAsync` | `IAuthService` | Вход и регистрация клиента |
-| `GetDistanceKmAsync` | `IDistanceService` | Расстояние между городами |
-| `Calculate` | `ITransportPricingService` | Стоимость транспорта |
-| `CalculateTotal` | `IHotelPricingService` | Стоимость отеля с услугами |
-| `CreateAsync` / `CancelAsync` | `ITripService` | Создание и отмена поездки |
-| `GetByEmailAsync` | `IClientRepository` | Получение клиента по email |
-| `GetWithServicesAsync` | `IHotelRepository` | Отели с услугами |
-| `FindAsync` | `IFlightRepository` | Поиск рейсов |
-| `AddAsync` | `ITripRepository` | Сохранение поездки |
-
-Внешние HTTP API, используемые проектом:
-
-| Метод | Адрес | Назначение |
-|---|---|---|
-| `GET` | `https://nominatim.openstreetmap.org/search?q={city}&format=json` | Геокодинг города |
-| `GET` | `https://router.project-osrm.org/route/v1/driving/{lon1},{lat1};{lon2},{lat2}?overview=false` | Расчёт маршрута |
-
----
 # 11. Протокол взаимодействия № 1
+
 ## Расчёт расстояния между городами
 
-### 11.1. Инициатор и получатель
+`TripService` использует расстояние из карточки рейса, если оно задано. В остальных случаях он вызывает `IDistanceService.GetDistanceKmAsync(CalculateDistanceRequest, CancellationToken)`. Возвращается `Task<CalculateDistanceResult>`.
 
-**Инициатор:**
+Nominatim определяет координаты городов. Для автобуса OSRM определяет дорожное расстояние. Для самолёта, поезда и корабля без заданного расстояния вычисляется расстояние по прямой, о чём сообщается в расчёте перед оформлением. Эта оценка может отличаться от длины реального маршрута.
 
-```text
-RentalModule
-```
+На отдельный внешний запрос выделяется до 15 секунд. Геокодинг выполняется последовательно с паузой между запросами. Автоматический повтор не предусмотрен.
 
-**Получатель:**
+| Код ошибки | Причина |
+|---|---|
+| `INVALID_CITY`, `SAME_CITY` | Пустое название или один и тот же город |
+| `FROM_CITY_NOT_FOUND`, `TO_CITY_NOT_FOUND` | Не найден город отправления или прибытия |
+| `ROUTE_NOT_FOUND` | Дорожный маршрут не найден |
+| `REQUEST_TIMEOUT`, `EXTERNAL_SERVICE_UNAVAILABLE`, `INVALID_EXTERNAL_RESPONSE` | Таймаут, ошибка сети или некорректный ответ |
 
-```text
-DeliveryModule
-```
-
-### 11.2. Назначение
-Протокол используется при расчёте стоимости транспорта. Для корректной цены необходимо знать расстояние между городами отправления и назначения.
-
-### 11.3. Механизм вызова
-Асинхронный вызов через интерфейс C#:
+### Пример запроса и ответа
 
 ```csharp
-IDistanceService
+var request = new CalculateDistanceRequest("Москва", "Владимир", UseRoadNetwork: true);
+CalculateDistanceResult result = await distanceService.GetDistanceKmAsync(request, cancellationToken);
 ```
 
-Зависимость передаётся через механизм Dependency Injection.
-
-### 11.4. Точка входа
-
-```csharp
-Task<double> GetDistanceKmAsync(
-    string fromCity,
-    string toCity,
-    CancellationToken cancellationToken);
-```
-
-### 11.5. Формат запроса
-
-```json
-{
-  "fromCity": "Москва",
-  "toCity": "Санкт-Петербург"
-}
-```
-
-### 11.6. Успешный ответ
-
-```json
-{
-  "success": true,
-  "distanceKm": 705.3,
-  "errorCode": null
-}
-```
-
-### 11.7. Ошибки
-
-| Код | Описание |
-|-----|----------|
-| CITY_NOT_FOUND | Город не найден |
-| DISTANCE_SERVICE_UNAVAILABLE | Внешний сервис недоступен |
-| INVALID_CITY_NAME | Некорректное название города |
-
-Пример:
-
-```json
-{
-  "success": false,
-  "distanceKm": null,
-  "errorCode": "CITY_NOT_FOUND"
-}
-```
-
-### 11.8. Таймаут
-Операция должна завершиться не более чем за:
-
-```text
-15 секунд
-```
-
-При отмене запроса используется CancellationToken.
-
-### 11.9. Повторная отправка
-Автоматический повтор операции не выполняется.
-
-Причина: Nominatim имеет лимит 1 запрос в секунду, OSRM может вернуть разные данные при повторных вызовах.
-
-Повтор операции выполняется только после проверки результата предыдущего вызова.
-
-### 11.10. Аутентификация
-Дополнительная аутентификация не выполняется.
-
-### 11.11. Версия контракта
-
-```text
-DistanceContract v1
-```
-
-### 11.12. Пример обмена
-
-```mermaid
-sequenceDiagram
-    participant RM as RentalModule
-    participant DM as DeliveryModule
-    participant N as Nominatim
-    participant O as OSRM
-
-    RM->>DM: GetDistanceKmAsync("Москва", "Санкт-Петербург")
-    DM->>N: Геокодинг городов
-    N-->>DM: Координаты
-    DM->>O: Построение маршрута
-    O-->>DM: Расстояние
-    DM-->>RM: double (км)
-```
+Ответ содержит успех операции и расстояние в километрах, либо код ошибки. Интерфейс поддерживает отмену через `CancellationToken`. Прямого подключения WPF к API маршрутизации нет.
 
 # 12. Протокол взаимодействия № 2
+
 ## Расчёт стоимости транспорта
 
-### 12.1. Инициатор и получатель
+После определения расстояния `TripService` передаёт `PricePerKilometer` выбранного рейса и расстояние в `ITransportPricingService.CalculateAtRate(decimal pricePerKilometer, double distanceKm)`.
 
-**Инициатор:**
+Стоимость равна тарифу, умноженному на расстояние. Сумма округляется до копеек. Например, 120 км при тарифе 4 ₽/км стоят 480 ₽. Сервис требует положительные значения тарифа и расстояния.
 
-```text
-RentalModule
-```
-
-**Получатель:**
-
-```text
-Services / TransportPricingService
-```
-
-### 12.2. Назначение
-После получения расстояния необходимо рассчитать стоимость поездки в зависимости от типа транспорта.
-
-### 12.3. Механизм вызова
-Синхронный вызов через интерфейс:
+### Пример расчёта
 
 ```csharp
-ITransportPricingService
+decimal transportPrice = transportPricingService.CalculateAtRate(
+    pricePerKilometer: 4m,
+    distanceKm: 120);
 ```
 
-### 12.4. Точка входа
-
-```csharp
-decimal Calculate(TransportType type, double distanceKm);
-```
-
-### 12.5. Правила расчёта
-
-| Тип | Порог (км) | Цена за км до порога | Цена за км после порога |
-|-----|-----------|----------------------|-------------------------|
-| Самолёт | 2000 | 6.0 | 4.5 |
-| Поезд | 2000 | 2.5 | 1.5 |
-| Автобус | 3000 | 4.0 | 4.0 |
-| Корабль | 2000 | 4.0 | 3.5 |
-
-### 12.6. Пример обмена
-
-```mermaid
-sequenceDiagram
-    participant RM as RentalModule
-    participant TP as TransportPricingService
-
-    RM->>TP: Calculate(Plane, 705.3)
-    TP-->>RM: 4231.8 ₽
-```
-
-### 12.7. Ошибки
-
-| Код | Описание |
-|-----|----------|
-| UNKNOWN_TRANSPORT_TYPE | Неизвестный тип транспорта |
-| INVALID_DISTANCE | Отрицательное расстояние |
-
-### 12.8. Версия контракта
-
-```text
-TransportPricingContract v1
-```
-
----
+Результат — `480.00m`. Этот вызов выполняется внутри процесса и не требует отдельного сетевого запроса.
 
 # 13. Протокол взаимодействия № 3
+
 ## Создание поездки
 
-### 13.1. Инициатор и получатель
+`MainViewModel` формирует `CreateTripRequest` из выбранного транспорта, отеля, услуг, даты отправления и числа ночей. Вызов `ITripService.CreateAsync` в WPF также передаёт функцию подтверждения расчёта.
 
-**Инициатор:**
+1. Сервис проверяет данные клиента, срок и существование рейса, наличие отеля и принадлежность услуг этому отелю.
+2. Сервис рассчитывает цену и возвращает разбивку в окно подтверждения. Отказ закрывает сценарий без записи заказа.
+3. После согласия сохраняются заказ в статусе `Draft`, выбранные услуги, цены и первая запись истории. Сервис возвращает `OperationResult`.
 
-```text
-HotelStepViewModel (UI)
-```
+Типовые ошибки — `PROFILE_INCOMPLETE`, `INVALID_NIGHTS`, `INVALID_DEPARTURE_DATE`, `TRANSPORT_UNAVAILABLE`, `HOTEL_NOT_FOUND`, `HOTEL_SERVICE_NOT_FOUND`, `BOOKING_NOT_CONFIRMED`. Для вычисления стоимости берутся значения из базы. Одновременная смена статуса обрабатывается проверкой ожидаемого статуса. Переход и запись истории сохраняются в одной транзакции.
 
-**Получатель:**
+| Исходный статус | Действие | Новый статус |
+|---|---|---|
+| `Draft` | Администратор подтверждает бронь | `Confirmed` |
+| `Draft` | Администратор отклоняет бронь с причиной в контекстном меню | `Rejected` |
+| `Draft`, `Confirmed`, `PaymentPending` | Разрешённая отмена заказа | `Cancelled` |
+| `Confirmed` | Клиент отправляет учебную оплату | `PaymentPending` |
+| `PaymentPending` | Администратор подтверждает оплату | `Paid` |
+| `Paid` | Администратор отменяет подтверждённую оплату | `Confirmed` |
 
-```text
-Services / TripService
-```
-
-### 13.2. Назначение
-Протокол используется при финальном сохранении поездки после прохождения всех шагов мастера.
-
-### 13.3. Механизм вызова
-Асинхронный вызов через интерфейс:
-
-```csharp
-ITripService
-```
-
-### 13.4. Точка входа
-
-```csharp
-Task<TripDto> CreateAsync(CreateTripRequest request, CancellationToken ct = default);
-```
-
-### 13.5. Формат запроса
-
-```json
-{
-  "clientId": 1,
-  "transportType": "Plane",
-  "fromCity": "Москва",
-  "toCity": "Санкт-Петербург",
-  "departureDate": "2026-11-01T10:00:00",
-  "nights": 3,
-  "hotelId": "8939af05-2a59-4758-a263-75df01c6d3f0",
-  "selectedServiceIds": [
-    "4f7fb20d-b92c-4082-a031-7eb643216a18",
-    "5a8fc31e-a03d-4193-b142-8fc754327b29"
-  ]
-}
-```
-
-### 13.6. Успешный ответ
-
-```json
-{
-  "id": "8b2c1d4e-...-...",
-  "clientId": 1,
-  "transportType": "Plane",
-  "fromCity": "Москва",
-  "toCity": "Санкт-Петербург",
-  "transportPrice": 4231.8,
-  "hotelPrice": 15000.0,
-  "totalPrice": 19231.8,
-  "departureDate": "2026-11-01T10:00:00",
-  "nights": 3,
-  "status": "Confirmed"
-}
-```
-
-### 13.7. Ошибки
-
-| Код | Описание |
-|-----|----------|
-| CLIENT_NOT_FOUND | Клиент не найден |
-| HOTEL_NOT_FOUND | Отель не найден |
-| INVALID_NIGHTS | Некорректное количество ночей |
-| INVALID_DEPARTURE_DATE | Дата в прошлом |
-| DISTANCE_SERVICE_UNAVAILABLE | Внешний сервис недоступен |
-
-Пример ошибки:
-
-```json
-{
-  "success": false,
-  "errorCode": "CLIENT_NOT_FOUND"
-}
-```
-
-### 13.8. Таймаут
-20 секунд (включает расчёт расстояния). При отмене — CancellationToken.
-
-### 13.9. Повторная отправка
-Не выполняется автоматически. Повторный вызов создаст новую поездку.
-
-### 13.10. Транзакция
-Операция должна выполняться в транзакции. Если расчёт расстояния или сохранение падает — откат.
-
-### 13.11. Версия контракта
-
-```text
-TripContract v1
-```
-
-### 13.12. Пример обмена
+### Последовательность оформления
 
 ```mermaid
 sequenceDiagram
-    participant VM as HotelStepViewModel
-    participant TS as TripService
-    participant CR as IClientRepository
-    participant HR as IHotelRepository
-    participant DS as IDistanceService
-    participant TP as ITransportPricingService
-    participant HP as IHotelPricingService
-    participant TR as ITripRepository
-    participant DB as PostgreSQL
-
-    VM->>TS: CreateAsync(CreateTripRequest)
-    TS->>CR: GetByIdAsync(clientId)
-    CR->>DB: SELECT client
-    DB-->>CR: Client
-    CR-->>TS: Client
-
-    TS->>HR: GetWithServicesAsync(hotelId)
-    HR->>DB: SELECT hotel + services
-    DB-->>HR: Hotel
-    HR-->>TS: Hotel
-
-    TS->>DS: GetDistanceKmAsync(from, to)
-    DS-->>TS: distanceKm
-
-    TS->>TP: Calculate(type, distanceKm)
-    TP-->>TS: transportPrice
-
-    TS->>HP: CalculateTotal(hotel, services, nights)
-    HP-->>TS: hotelPrice
-
-    TS->>TR: AddAsync(trip)
-    TR->>DB: INSERT trip
-    DB-->>TR: Trip
-    TR-->>TS: Trip
-
-    TS-->>VM: TripDto
+    participant UI as MainViewModel
+    participant Trip as ITripService
+    participant Data as Репозитории
+    UI->>Trip: CreateAsync(request, confirmQuote)
+    Trip->>Data: Клиент, рейс, отель и услуги
+    Data-->>Trip: Данные для расчёта
+    Trip-->>UI: TripPriceQuote
+    alt Клиент подтвердил
+        Trip->>Data: Сохранить Draft, услуги и историю
+        Trip-->>UI: OperationResult(true, null)
+    else Клиент отказался
+        Trip-->>UI: BOOKING_NOT_CONFIRMED
+    end
 ```
-
----
 
 # 14. Протокол взаимодействия № 4
+
 ## Аутентификация клиента
 
-### 14.1. Инициатор и получатель
+WPF передаёт `LoginRequest` в `IAuthService.LoginAsync`. Сервис нормализует электронную почту, находит клиента через `IClientRepository` и проверяет пароль по хешу BCrypt. При успехе WPF получает `ClientDto` с ролью. Неверный пароль и неизвестная электронная почта дают одинаковый код `INVALID_CREDENTIALS`. Выход очищает состояние клиента.
 
-**Инициатор:**
+Авторизованный пользователь может сменить пароль по текущему паролю. При восстановлении одноразовый восьмизначный код действует 10 минут. На код допускается до пяти попыток. Для аккаунта новый код можно запросить не чаще раза в минуту. Код хранится в виде хеша, а после успешного восстановления повторно не используется.
 
-```text
-LoginViewModel
-```
-
-**Получатель:**
-
-```text
-CustomerModule / AuthService
-```
-
-### 14.2. Назначение
-Проверка подлинности пользователя и получение данных клиента для последующих операций.
-
-### 14.3. Механизм вызова
-Асинхронный вызов через интерфейс:
+### Вход: контракт запроса и ответа
 
 ```csharp
-IAuthService
+LoginResult result = await authService.LoginAsync(
+    new LoginRequest(email, password),
+    cancellationToken);
 ```
 
-### 14.4. Точка входа
-
-```csharp
-Task<LoginResult> LoginAsync(LoginRequest request, CancellationToken ct = default);
-```
-
-### 14.5. Формат запроса
-
-```json
-{
-  "email": "user@example.com",
-  "password": "secret123"
-}
-```
-
-### 14.6. Успешный ответ
-
-```json
-{
-  "success": true,
-  "client": {
-    "id": 1,
-    "email": "user@example.com",
-    "firstName": "Иван",
-    "lastName": "Иванов",
-    "middleName": "Иванович",
-    "phone": "+79001234567",
-    "isAdmin": false
-  },
-  "errorCode": null
-}
-```
-
-### 14.7. Ошибки
-
-| Код | Описание |
-|-----|----------|
-| INVALID_CREDENTIALS | Неверный email или пароль |
-| EMAIL_NOT_FOUND | Email не зарегистрирован |
-| CLIENT_BLOCKED | Учётная запись заблокирована |
-
-Пример:
-
-```json
-{
-  "success": false,
-  "client": null,
-  "errorCode": "INVALID_CREDENTIALS"
-}
-```
-
-### 14.8. Таймаут
-5 секунд.
-
-### 14.9. Повторная отправка
-Разрешена. Каждый вызов — независимая проверка.
-
-### 14.10. Безопасность
-Пароль передаётся только в открытом виде внутри приложения, никогда не логируется.
-
-Хранится только PasswordHash (BCrypt).
-
-Проверка PasswordHash выполняется через BCrypt.Verify.
-
-### 14.11. Версия контракта
-
-```text
-AuthContract v1
-```
-
-### 14.12. Пример обмена
-
-```mermaid
-sequenceDiagram
-    participant VM as LoginViewModel
-    participant AS as AuthService
-    participant CR as IClientRepository
-    participant DB as PostgreSQL
-
-    VM->>AS: LoginAsync(LoginRequest)
-    AS->>CR: GetByEmailAsync(email)
-    CR->>DB: SELECT client WHERE email
-    DB-->>CR: Client
-    CR-->>AS: Client
-
-    AS->>AS: BCrypt.Verify(password, hash)
-    AS-->>VM: LoginResult (ClientDto)
-```
-
----
+При успехе `result.Client` содержит данные для отображения профиля и признак `IsAdmin`. WPF не получает хеш пароля в результате входа. Для изменения пароля авторизованный пользователь передаёт текущий пароль, новый пароль и его подтверждение.
 
 # 15. Тестовая стратегия
 
-Для проекта предусматриваются три уровня проверки.
+- Модульные тесты проверяют регистрацию и вход, форматы ввода, параметры брони, расчёт стоимости, обработку внешних запросов и правила статусов.
+- Интеграционные тесты проверяют сохранение клиентов и уникальность почты, миграции PostgreSQL, запись истории статусов и восстановление пароля с тестовым отправителем.
+- В WPF отдельно проверялись навигация, выбор категории отеля, обновление карточек заказа и доступность кнопок оплаты.
+- Для проверки реальной доставки кода нужен настроенный SMTP. Интеграционные тесты подменяют отправителя, поэтому они не подтверждают внешнюю доставку.
 
-## 15.1. Модульные тесты
+На последней проверенной версии приложения прошли 84 модульных и 6 интеграционных тестов. Команды для повторной проверки из корня репозитория:
 
-Модульные тесты должны проверять отдельные правила предметной области.
-
-Примеры:
-
-### Тест 1
-
-Регистрация нового клиента с уникальным email.
-
-**Ожидаемый результат:** клиент создан, пароль захеширован.
-
-### Тест 2
-
-Регистрация с уже существующим email.
-
-**Ожидаемый результат:**
-
-```text
-EMAIL_ALREADY_EXISTS
+```powershell
+dotnet build .\TravelAgencyManagementSystem.sln
+dotnet test .\TravelAgencyManagementSystem.sln
+powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
-### Тест 3
-
-Расчёт стоимости транспорта для самолёта при расстоянии 1500 км.
-
-**Ожидаемый результат:** 9000 ₽ (1500 × 6.0).
-
-### Тест 4
-
-Расчёт стоимости транспорта для поезда при расстоянии 2500 км.
-
-**Ожидаемый результат:** 3750 ₽ (2500 × 1.5).
-
-### Тест 5
-
-Расчёт стоимости транспорта для автобуса при расстоянии 3500 км.
-
-**Ожидаемый результат:** 14000 ₽ (3500 × 4.0).
-
-### Тест 6
-
-Расчёт стоимости отеля 4★ на 3 ночи с завтраком и бассейном.
-
-**Ожидаемый результат:** базовая цена × 3 + услуги.
-
-### Тест 7
-
-Отрицательное расстояние.
-
-**Ожидаемый результат:**
-
-```text
-INVALID_DISTANCE
-```
-
-### Тест 8
-
-Неизвестный тип транспорта.
-
-**Ожидаемый результат:**
-
-```text
-UNKNOWN_TRANSPORT_TYPE
-```
-
-## 15.2. Интеграционные тесты
-
-Интеграционные тесты должны проверять взаимодействие слоёв и модулей.
-
-### Сценарий 1. Успешное оформление поездки
-
-```mermaid
-flowchart TD
-    A[HotelStepViewModel] --> B[TripService]
-    B --> C[IDistanceService<br/>расчёт расстояния]
-    C --> D[ITransportPricingService]
-    D --> E[IHotelPricingService]
-    E --> F[ITripRepository]
-    F --> G[(PostgreSQL)]
-```
-
-Ожидается:
-
-- расстояние рассчитано;
-- стоимость транспорта посчитана;
-- стоимость отеля посчитана;
-- поездка сохранена.
-
-### Сценарий 2. Внешний сервис недоступен
-
-Ожидается:
-
-- операция прервана;
-- поездка не создана;
-- пользователь получает сообщение об ошибке.
-
-### Сценарий 3. Логин существующего клиента
-
-Ожидается:
-
-- `LoginResult.Success = true`;
-- `ClientDto` заполнен.
-
-### Сценарий 4. Логин с неверным паролем
-
-Ожидается:
-
-- `LoginResult.Success = false`;
-- `errorCode = INVALID_CREDENTIALS`.
-
-## 15.3. Проверка сборки
-
-После внесения изменений должны выполняться:
-
-```bash
-dotnet build
-dotnet test
-```
-
-Критерием успешного результата является отсутствие ошибок сборки и прохождение всех автоматических тестов.
-
----
+Для запуска нужны Windows, .NET SDK 11, Docker Desktop и локальный `.env` по шаблону `.env.example`. `run.ps1` запускает PostgreSQL и приложение. WPF применяет миграции при старте. Интеграционные тесты используют временный контейнер или отдельные временные базы на PostgreSQL, если указано подключение в `TRAVEL_TEST_POSTGRES`.
 
 # 16. Правила ведения репозитория
 
-Для проекта используются следующие основные ветки:
-
-```text
-main
-develop
-feature/*
-fix/*
-docs/*
-```
-
-## main
-
-Содержит стабильную версию проекта.
-
-## develop
-
-Используется для объединения результатов разработки.
-
-## feature/*
-
-Используется для разработки новых функций.
-
-Примеры:
-
-```text
-feature/client-auth
-feature/transport-selection
-feature/hotel-selection
-feature/trip-creation
-```
-
-## fix/*
-
-Используется для исправления дефектов.
-
-Например:
-
-```text
-fix/distance-service-timeout
-fix/password-hashing
-```
-
-## docs/*
-
-Используется при значительных изменениях документации.
-
-Например:
-
-```text
-docs/project-artifacts
-```
-
----
+Основная ветка проекта — `main`. Учебная ветка этапа опубликована как `Docs/project-artifacts`. Ветки `develop`, `feature/*`, `fix/*` и `docs/*` относятся к учебной схеме ветвления. Они не требуются для сборки приложения. Текущие ссылки проверяются командой `git ls-remote --heads origin`. Порядок проверок описан в [этапе 2](Etap_2.md).
 
 # 17. Правила коммитов
 
@@ -1380,7 +379,7 @@ work
 Для значимых решений проекта используется каталог:
 
 ```text
-docs/project-artifacts/decisions/
+Docs/project-artifacts/decisions/
 ```
 
 Каждое решение оформляется отдельным документом.
@@ -1433,13 +432,13 @@ Wpf
 
 - Model — доменные сущности;
 - ViewModel — состояние экрана и команды;
-- View — XAML-разметка без логики.
+- View — XAML-разметка и обработчики UI-событий для диалогов и выгрузки файлов.
 
 ### Последствия
 
 Положительные:
 
-- ViewModel тестируется без UI;
+- сервисы можно проверять без запуска WPF;
 - логика отделена от разметки;
 - используется CommunityToolkit.Mvvm.
 
@@ -1465,20 +464,19 @@ Wpf
 
 ### Решение
 
-Ввести отдельный проект TourApp.Contracts с DTO:
+Использовать отдельный проект `TravelAgencyManagementSystem.Contracts` для контрактов:
 
 - DTO запросов (CreateTripRequest, LoginRequest);
-- DTO ответов (TripDto, ClientDto);
+- DTO ответов (ClientDto, LoginResult);
 - DTO результатов (OperationResult, RegisterResult);
-- extension-методы маппинга Model ↔ DTO.
+- преобразование сущностей в ответы в сервисах и в карточки в WPF.
 
 ### Последствия
 
 Положительные:
 
-- UI не зависит от Model;
-- чувствительные поля не утекают;
-- контракты стабильны;
+- результат входа передаёт ограниченный набор полей без хеша пароля;
+- запросы и результаты сервисов описаны едиными контрактами;
 - проще тестировать сервисы.
 
 Отрицательные:
@@ -1513,67 +511,21 @@ Wpf
 
 # 20. Изменения в репозитории
 
-В рамках этапа были созданы следующие документы:
-
-```text
-docs/project-artifacts/project-scope.md
-docs/project-artifacts/modules.md
-docs/project-artifacts/architecture.md
-docs/project-artifacts/dependencies.md
-docs/project-artifacts/contracts.md
-docs/project-artifacts/testing.md
-docs/project-artifacts/version-control.md
-docs/project-artifacts/decisions/ADR-001-layered-architecture.md
-docs/project-artifacts/decisions/ADR-002-mvvm.md
-docs/project-artifacts/decisions/ADR-003-ef-core.md
-docs/project-artifacts/decisions/ADR-004-dto-layer.md
-docs/project-artifacts/decisions/ADR-005-postgresql.md
-README.md
-```
-
-Также были подготовлены модели контрактов в:
-
-```text
-src/TourApp.Contracts/
-src/TourApp.Domain/
-```
-
----
+Документы этапа находятся в [Docs/project-artifacts](project-artifacts). Журнал включает ADR-001 по слоистой архитектуре, ADR-002 по MVVM и ADR-003 по DTO. Проекты с доменными моделями и контрактами находятся в `src/TravelAgencyManagementSystem.Domain` и `src/TravelAgencyManagementSystem.Contracts`.
 
 # 21. Пример истории Git
 
-В ходе выполнения этапа изменения разделялись на логические коммиты.
+В истории сохранены отдельные изменения проектных материалов и приложения:
 
 ```text
-Initial commit
-Create folder project-artifacts
-Section 1 — create report file
-docs: add section 2 — project purpose and scope
-docs: add section 3 — project artifacts registry to Stage 1, add project-scope.md to project-artifacts, fix folder name case to Docs
-docs: add section 4 — system modules list, add modules.md to project-artifacts
-docs: add section 5 — architecture diagram to Stage 1, add architecture.md to project-artifacts
-Update architecture.md
-docs: add section 6 — proposed solution structure
-docs: add sections 7-8 — internal and external dependencies to Stage 1, add dependencies.md to project-artifacts
-docs: convert architecture diagram from ASCII to Mermaid
-Update architecture.md
-Update Stage 1 travel agency management system.md
-Update dependencies.md
-docs: add sections 9 and 10 — main DTOs and API description
-docs: add sections 11-14 — interaction protocols 1-4
-docs: add contracts.md to project-artifacts
-docs: add section 15 — testing strategy and add file testing.md
+1dbaca4 docs: add ADR-001, ADR-002, ADR-003 to decisions/
+17e7dfc fix: correct images folder location and fix image links in stage 2
+b14d5f3 feat: add password changes and email recovery
+9b9c8f2 feat: complete catalog management and validate booking details
+d4ac79f fix: validate form inputs and align catalog filters
 ```
 
-После завершения этапа выполняется:
-
-```bash
-git status
-```
-
-Репозиторий не должен содержать незакоммиченных изменений.
-
----
+Актуальное состояние проверяется командами `git status --short --branch` и `git log --oneline --graph --decorate --all`.
 
 # 22. Что было получено в результате этапа
 
@@ -1598,37 +550,14 @@ git status
 
 # 23. Оставшиеся риски
 
-На данном этапе выявлены следующие риски.
-
-## Риск 1. Ограничения внешних API
-
-Nominatim имеет лимит 1 запрос в секунду. Необходимо кэширование и троттлинг.
-
-## Риск 2. Недоступность внешнего сервиса
-
-OSRM может быть недоступен. Необходимы таймауты и информативные сообщения.
-
-## Риск 3. Ошибка сохранения поездки
-
-Необходимо использовать транзакции или откат.
-
-## Риск 4. Изменение контрактов DTO
-
-При изменении DTO необходимо контролировать совместимость слоёв.
-
-## Риск 5. Хранение данных банковских карт
-
-Даже в демо-версии хранение полного номера карты и CVV недопустимо. Хранится только маскированный номер.
-
-## Риск 6. Ограничение BCrypt
-
-При высокой нагрузке BCrypt работает медленно. Для учебного проекта не критично, для продакшна — рассмотреть Argon2.
-
-## Риск 7. Регистр в PostgreSQL
-
-При использовании имён в camelCase без `UseSnakeCaseNamingConvention()` возможны баги с регистром. Настроить сразу.
-
----
+| Риск | Что предусмотрено |
+|---|---|
+| Внешний сервис расчёта недоступен | У запросов есть таймаут. Если в каталоге задано расстояние рейса, внешний вызов не нужен |
+| Оценка расстояния для транспорта | Для самолёта, поезда и корабля без заданной длины маршрута используется расстояние по прямой. Признак оценки виден до сохранения |
+| Одновременное изменение заказа | Репозиторий сравнивает ожидаемый статус и сохраняет изменение вместе с записью истории |
+| Реальная доставка кода | Нужен настроенный SMTP с STARTTLS. Тесты подтверждают сценарий восстановления с тестовым отправителем |
+| Данные карты | В базе остаются имя держателя, последние четыре цифры и срок действия. Оплата учебная |
+| Формат персональных данных | Проверки телефона и российского паспорта не подтверждают их подлинность через внешние системы |
 
 # 24. Вывод
 
