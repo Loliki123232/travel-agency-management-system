@@ -1,0 +1,46 @@
+name: Publish Windows v1.1.0
+on:
+  push:
+    branches:
+      - release/windows-v1.1.0
+    paths:
+      - .github/workflows/windows-release.yml
+      - scripts/windows-release/**
+permissions:
+  contents: write
+concurrency:
+  group: release-windows-v1.1.0
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.100
+      - name: Build and verify Windows ZIP
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'travel-agency-package'
+          $app = Join-Path $package 'app'
+          dotnet publish src/TravelAgencyManagementSystem.Wpf -c Release -r win-x64 --self-contained true -o $app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($file in 'Start.cmd', 'Start.ps1', 'README.txt', 'docker-compose.yml', '.env.example') {
+            Copy-Item -LiteralPath (Join-Path 'scripts/windows-release' $file) -Destination $package
+          }
+          foreach ($file in 'TravelAgencyManagementSystem.Wpf.exe', 'hostfxr.dll', 'coreclr.dll') {
+            if (!(Test-Path -LiteralPath (Join-Path $app $file))) { throw "Missing $file" }
+          }
+          $zip = 'TravelAgencyManagementSystem-v1.1.0-win-x64.zip'
+          Compress-Archive -Path "$package/*" -DestinationPath $zip
+          $checksum = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$checksum  $zip" | Set-Content -Encoding ascii "$zip.sha256"
+      - name: Create tag and publish release assets
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = 'TravelAgencyManagementSystem-v1.1.0-win-x64.zip'
+          gh release create v1.1.0 $zip "$zip.sha256" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'Travel Agency Management System v1.1.0' --notes 'Windows x64. Распакуйте ZIP, запустите Docker Desktop и откройте Start.cmd. Среда .NET включена.'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
