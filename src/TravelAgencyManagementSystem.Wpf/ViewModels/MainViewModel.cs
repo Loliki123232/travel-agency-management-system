@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TravelAgencyManagementSystem.Contracts.DTOs;
+using TravelAgencyManagementSystem.Domain;
 using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Domain.Enums;
 using TravelAgencyManagementSystem.Services.Interfaces;
@@ -125,7 +126,11 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VisibleHotels))]
+    [NotifyPropertyChangedFor(nameof(HasInvalidHotelMaxPrice))]
     private string _hotelMaxPrice = string.Empty;
+
+    public bool HasInvalidHotelMaxPrice => !string.IsNullOrWhiteSpace(HotelMaxPrice) &&
+        !InputValidation.TryMoney(HotelMaxPrice, allowZero: true, out _);
 
     public IEnumerable<HotelCardViewModel> VisibleHotels
     {
@@ -133,7 +138,7 @@ public partial class MainViewModel : ObservableObject
         {
             var maxPrice = decimal.MaxValue;
             if (!string.IsNullOrWhiteSpace(HotelMaxPrice) &&
-                (!decimal.TryParse(HotelMaxPrice, out maxPrice) || maxPrice < 0))
+                !InputValidation.TryMoney(HotelMaxPrice, allowZero: true, out maxPrice))
                 return [];
             return Hotels.Where(hotel =>
                 (HotelStarFilter <= 0 || hotel.Stars == HotelStarFilter + 2) &&
@@ -621,10 +626,19 @@ public partial class MainViewModel : ObservableObject
     {
         if (CurrentClient is null) return;
         var digits = PaymentMaskedNumber.Trim();
-        if (string.IsNullOrWhiteSpace(PaymentCardHolder) || digits.Length != 4 || digits.Any(digit => !char.IsAsciiDigit(digit)) ||
-            !System.Text.RegularExpressions.Regex.IsMatch(PaymentExpiry, "^(0[1-9]|1[0-2])/[0-9]{2}$"))
+        if (!InputValidation.IsPersonName(PaymentCardHolder, 150))
         {
-            PaymentMessage = "Укажите держателя, последние 4 цифры карты и срок действия в формате MM/YY. Полный номер карты и CVV не вводите.";
+            PaymentMessage = "Введите имя держателя буквами, как указано на карте.";
+            return;
+        }
+        if (!InputValidation.IsCardSuffix(digits))
+        {
+            PaymentMessage = "Введите ровно четыре последние цифры карты.";
+            return;
+        }
+        if (!InputValidation.IsCardExpiry(PaymentExpiry, DateTime.Today))
+        {
+            PaymentMessage = "Введите действующий срок карты в формате ММ/ГГ.";
             return;
         }
         try
@@ -720,9 +734,10 @@ public partial class MainViewModel : ObservableObject
     private async Task SaveAdminClientAsync()
     {
         if (SelectedAdminClient is null || !await HasAdministratorAccessAsync()) return;
-        if (string.IsNullOrWhiteSpace(AdminClientFirstName) || string.IsNullOrWhiteSpace(AdminClientLastName))
+        if (!InputValidation.IsPersonName(AdminClientFirstName) || !InputValidation.IsPersonName(AdminClientLastName) ||
+            (!string.IsNullOrWhiteSpace(AdminClientPhone) && !InputValidation.IsPhone(AdminClientPhone)))
         {
-            AdminMessage = "Имя и фамилия клиента обязательны.";
+            AdminMessage = "Укажите имя и фамилию буквами и проверьте формат телефона.";
             return;
         }
         try
@@ -810,12 +825,11 @@ public partial class MainViewModel : ObservableObject
     private async Task SaveAdminHotelAsync()
     {
         if (!await HasAdministratorAccessAsync()) return;
-        if (string.IsNullOrWhiteSpace(AdminHotelName) || string.IsNullOrWhiteSpace(AdminHotelCity) ||
+        if (!InputValidation.IsCatalogLabel(AdminHotelName, 200) || !InputValidation.IsCity(AdminHotelCity) ||
             !int.TryParse(AdminHotelStars, out var stars) || stars is < 3 or > 5 ||
-            !decimal.TryParse(AdminHotelPrice, System.Globalization.NumberStyles.Number,
-                System.Globalization.CultureInfo.CurrentCulture, out var price) || price <= 0)
+            !InputValidation.TryMoney(AdminHotelPrice, allowZero: false, out var price))
         {
-            AdminMessage = "Укажите название, город, категорию 3–5 звёзд и положительную цену за ночь.";
+            AdminMessage = "Проверьте название и город отеля, выберите 3–5 звёзд и укажите цену с точностью до копеек.";
             return;
         }
 
@@ -1176,10 +1190,20 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(ProfileFirstName) || string.IsNullOrWhiteSpace(ProfileLastName) ||
-            string.IsNullOrWhiteSpace(ProfilePhone) || string.IsNullOrWhiteSpace(ProfilePassportNumber))
+        if (!InputValidation.IsPersonName(ProfileFirstName) || !InputValidation.IsPersonName(ProfileLastName) ||
+            (!string.IsNullOrWhiteSpace(ProfileMiddleName) && !InputValidation.IsPersonName(ProfileMiddleName)))
         {
-            ProfileMessage = "Укажите имя, фамилию, телефон и паспортные данные.";
+            ProfileMessage = "Введите имя, фамилию и отчество буквами. Можно использовать пробел, дефис или апостроф.";
+            return;
+        }
+        if (!InputValidation.IsPhone(ProfilePhone))
+        {
+            ProfileMessage = "Проверьте номер телефона. Например, +7 916 234-56-78.";
+            return;
+        }
+        if (!InputValidation.IsPassportNumber(ProfilePassportNumber))
+        {
+            ProfileMessage = "Введите серию и номер паспорта РФ: 4 цифры серии и 6 цифр номера.";
             return;
         }
 

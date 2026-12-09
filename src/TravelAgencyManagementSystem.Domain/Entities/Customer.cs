@@ -28,6 +28,6 @@ public class Customer
     public bool HasBookingDetails => HasRequiredBookingDetails(FirstName, LastName, Phone, PassportNumber);
 
     public static bool HasRequiredBookingDetails(string? firstName, string? lastName, string? phone, string? passportNumber) =>
-        !string.IsNullOrWhiteSpace(firstName) && !string.IsNullOrWhiteSpace(lastName) &&
-        !string.IsNullOrWhiteSpace(phone) && !string.IsNullOrWhiteSpace(passportNumber);
+        InputValidation.IsPersonName(firstName) && InputValidation.IsPersonName(lastName) &&
+        InputValidation.IsPhone(phone) && InputValidation.IsPassportNumber(passportNumber);
 }

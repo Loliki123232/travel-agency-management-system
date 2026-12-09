@@ -35,7 +35,7 @@ public class TripServiceTests
         {
             Id = 7,
             Email = "customer@example.com",
-            FirstName = "Анна", LastName = "Иванова", Phone = "+79999999999", PassportNumber = "1234567890"
+            FirstName = "Анна", LastName = "Иванова", Phone = "+79162345678", PassportNumber = "1234567890"
         };
 
         _transport = new Transport

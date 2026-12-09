@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using TravelAgencyManagementSystem.Domain;
 using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Domain.Enums;
 using TravelAgencyManagementSystem.Services.Interfaces.Repositories;
@@ -57,19 +58,19 @@ public partial class MainViewModel
         double? distance = null;
         if (!string.IsNullOrWhiteSpace(AdminRouteDistance))
         {
-            if (!double.TryParse(AdminRouteDistance, out var kilometers) || !double.IsFinite(kilometers) || kilometers <= 0)
+            if (!InputValidation.TryDistance(AdminRouteDistance, out var kilometers))
             {
-                AdminMessage = "Укажите положительное расстояние маршрута в километрах.";
+                AdminMessage = "Укажите расстояние маршрута от 0 до 100 000 км.";
                 return;
             }
             distance = kilometers;
         }
         if (!Enum.IsDefined((TransportType)AdminTransportType) ||
-            string.IsNullOrWhiteSpace(AdminDepartureCity) || string.IsNullOrWhiteSpace(AdminArrivalCity) ||
+            !InputValidation.IsCity(AdminDepartureCity) || !InputValidation.IsCity(AdminArrivalCity) ||
             string.Equals(AdminDepartureCity.Trim(), AdminArrivalCity.Trim(), StringComparison.CurrentCultureIgnoreCase) ||
             !TryParseTransportTime(AdminDepartureTime, out var departure) ||
             !TryParseTransportTime(AdminArrivalTime, out var arrival) || arrival <= departure ||
-            !decimal.TryParse(AdminTransportRate, out var rate) || rate is <= 0 or > 99_999_999.99m)
+            !InputValidation.TryMoney(AdminTransportRate, allowZero: false, out var rate))
         {
             AdminMessage = "Укажите разные города, корректное время рейса и положительную цену за километр.";
             return;

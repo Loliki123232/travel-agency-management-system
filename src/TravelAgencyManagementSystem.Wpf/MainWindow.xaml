@@ -677,20 +677,25 @@
                                 </ListBoxItem>
                             </ListBox>
 
-                            <WrapPanel Margin="0,0,0,12">
-                                <StackPanel Width="160" Margin="0,0,8,6">
-                                    <TextBlock Text="Город"/>
-                                    <TextBox Text="{Binding HotelCityFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"/>
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,10,8">
+                                    <TextBlock Margin="0,0,0,5" Text="Город"/>
+                                    <TextBox Height="38" Padding="9,4" Text="{Binding HotelCityFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"/>
                                 </StackPanel>
-                                <StackPanel Width="160" Margin="0,0,8,6">
-                                    <TextBlock Text="Цена за ночь до, ₽"/>
-                                    <TextBox Text="{Binding HotelMaxPrice, UpdateSourceTrigger=PropertyChanged}" MaxLength="16"/>
+                                <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,10,8">
+                                    <TextBlock Margin="0,0,0,5" Text="Цена за ночь до, ₽"/>
+                                    <TextBox Height="38" Padding="9,4" Text="{Binding HotelMaxPrice, UpdateSourceTrigger=PropertyChanged}" MaxLength="16"/>
                                 </StackPanel>
-                                <StackPanel Width="160" Margin="0,0,8,6">
-                                    <TextBlock Text="Название услуги"/>
-                                    <TextBox Text="{Binding HotelServiceFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="150"/>
+                                <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,0,8">
+                                    <TextBlock Margin="0,0,0,5" Text="Название услуги"/>
+                                    <TextBox Height="38" Padding="9,4" Text="{Binding HotelServiceFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="150"/>
                                 </StackPanel>
-                            </WrapPanel>
+                            </Grid>
+                            <TextBlock Text="Укажите цену числом, например 2500 или 2500,50."
+                                       Foreground="#B42318" TextWrapping="Wrap" Margin="0,0,0,10"
+                                       Visibility="{Binding HasInvalidHotelMaxPrice, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                             <StackPanel Margin="0,0,0,10"
                                         Visibility="{Binding HasSelectedTransport, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <TextBlock Text="{Binding SelectedTransport.ArrivalCity, Mode=OneWay, StringFormat='Город прибытия выбранного рейса: {0}'}" TextWrapping="Wrap"/>
@@ -1026,10 +1031,12 @@
                                        FontSize="13"
                                        Margin="0,0,0,18"/>
 
-                            <WrapPanel Margin="0,0,0,12">
-                                <StackPanel Width="150" Margin="0,0,8,6">
-                                    <TextBlock Text="Тип транспорта"/>
-                                    <ComboBox SelectedIndex="{Binding TransportTypeFilter}">
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,10,8">
+                                    <TextBlock Margin="0,0,0,5" Text="Тип транспорта"/>
+                                    <ComboBox Height="38" Padding="9,4" VerticalContentAlignment="Center" SelectedIndex="{Binding TransportTypeFilter}">
                                         <ComboBoxItem Content="Все типы"/>
                                         <ComboBoxItem Content="Самолёт"/>
                                         <ComboBoxItem Content="Поезд"/>
@@ -1037,19 +1044,19 @@
                                         <ComboBoxItem Content="Корабль"/>
                                     </ComboBox>
                                 </StackPanel>
-                                <StackPanel Width="150" Margin="0,0,8,6">
-                                    <TextBlock Text="Откуда"/>
-                                    <TextBox Text="{Binding TransportDepartureCityFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"/>
+                                <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,0,8">
+                                    <TextBlock Margin="0,0,0,5" Text="Откуда"/>
+                                    <TextBox Height="38" Padding="9,4" Text="{Binding TransportDepartureCityFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"/>
                                 </StackPanel>
-                                <StackPanel Width="150" Margin="0,0,8,6">
-                                    <TextBlock Text="Куда"/>
-                                    <TextBox Text="{Binding TransportArrivalCityFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"/>
+                                <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,10,8">
+                                    <TextBlock Margin="0,0,0,5" Text="Куда"/>
+                                    <TextBox Height="38" Padding="9,4" Text="{Binding TransportArrivalCityFilter, UpdateSourceTrigger=PropertyChanged}" MaxLength="100"/>
                                 </StackPanel>
-                                <StackPanel Width="150" Margin="0,0,8,6">
-                                    <TextBlock Text="Дата отправления"/>
-                                    <DatePicker SelectedDate="{Binding DepartureDayFilter, Mode=TwoWay}"/>
+                                <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,0,8">
+                                    <TextBlock Margin="0,0,0,5" Text="Дата отправления"/>
+                                    <DatePicker Height="38" VerticalContentAlignment="Center" SelectedDate="{Binding DepartureDayFilter, Mode=TwoWay}"/>
                                 </StackPanel>
-                            </WrapPanel>
+                            </Grid>
                             <StackPanel Margin="0,0,0,10"
                                         Visibility="{Binding HasSelectedHotel, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <TextBlock Text="{Binding SelectedHotel.City, Mode=OneWay, StringFormat='Город выбранного отеля: {0}', TargetNullValue='У отеля не указан город'}" TextWrapping="Wrap"/>
@@ -1418,12 +1425,12 @@
                                         <StackPanel Margin="7,0,0,12">
                                             <TextBlock Text="Телефон" FontWeight="SemiBold" Margin="0,0,0,5"/>
                                             <TextBox MaxLength="30" Text="{Binding ProfilePhone, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="Телефон"/>
+                                                     AutomationProperties.Name="Телефон" ToolTip="Например, +7 916 234-56-78"/>
                                         </StackPanel>
                                         <StackPanel Margin="0,0,7,12">
                                             <TextBlock Text="Номер паспорта" FontWeight="SemiBold" Margin="0,0,0,5"/>
                                             <TextBox MaxLength="50" Text="{Binding ProfilePassportNumber, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                     AutomationProperties.Name="Номер паспорта"/>
+                                                     AutomationProperties.Name="Номер паспорта" ToolTip="Серия и номер паспорта РФ: 4 и 6 цифр"/>
                                         </StackPanel>
                                     </UniformGrid>
                                     <Button Content="Сохранить профиль" Command="{Binding SaveProfileCommand}"

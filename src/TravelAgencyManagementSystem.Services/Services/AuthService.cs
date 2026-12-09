@@ -90,7 +90,7 @@ public class AuthService : IAuthService
         string email = NormalizeEmail(request.Email);
 
         if (!IsValidEmail(email) ||
-            string.IsNullOrEmpty(request.Password))
+            string.IsNullOrEmpty(request.Password) || Encoding.UTF8.GetByteCount(request.Password) > MaximumPasswordBytes)
         {
             return new LoginResult(
                 Success: false,

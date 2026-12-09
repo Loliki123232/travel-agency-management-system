@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using TravelAgencyManagementSystem.Domain;
 using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Domain.Enums;
 using TravelAgencyManagementSystem.Services.Interfaces.Repositories;
@@ -44,9 +45,9 @@ public partial class MainViewModel
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(AdminHotelServiceName) ||
+        if (!InputValidation.IsCatalogLabel(AdminHotelServiceName, 150) ||
             !Enum.IsDefined((HotelServiceCategory)AdminHotelServiceCategory) ||
-            !decimal.TryParse(AdminHotelServicePrice, out var price) || price is < 0 or > 99_999_999.99m)
+            !InputValidation.TryMoney(AdminHotelServicePrice, allowZero: true, out var price))
         {
             AdminMessage = "Укажите название, категорию и цену услуги.";
             return;

@@ -51,7 +51,7 @@ public sealed class PasswordResetService(IClientRepository clients, IPasswordRes
         var customer = await clients.GetByEmailAsync(address, cancellationToken);
         if (customer?.PasswordResetHash is not { } hash ||
             !await clients.TryUsePasswordResetAttemptAsync(customer.Id, hash, DateTime.UtcNow, cancellationToken) ||
-            code.Length != 8 || !BCrypt.Net.BCrypt.Verify(code, hash))
+            code.Length != 8 || !code.All(char.IsAsciiDigit) || !BCrypt.Net.BCrypt.Verify(code, hash))
             return new(false, "INVALID_RESET_CODE");
 
         var passwordHash = BCrypt.Net.BCrypt.HashPassword(password);
