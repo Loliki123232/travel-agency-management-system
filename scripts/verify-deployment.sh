@@ -25,10 +25,9 @@ compose=(docker compose -p "$project" --env-file "$fixture")
 api=http://127.0.0.1:15080
 curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-all-errors --retry-delay 2 "$api/health"
 curl --fail --silent --show-error "$api/openapi/v1.json" | python3 -c 'import json,sys; assert "/api/trips/quote" in json.load(sys.stdin)["paths"]'
-if [[ -n $( "${compose[@]}" port postgres 5432 2>/dev/null || true ) ]]; then
-  echo 'PostgreSQL must not publish a host port.' >&2
-  exit 1
-fi
+container=$("${compose[@]}" ps -q postgres)
+docker inspect --format '{{json .HostConfig.PortBindings}}' "$container" |
+  python3 -c 'import json,sys; assert not json.load(sys.stdin), "PostgreSQL must not publish a host port"'
 
 curl --fail --silent --show-error "$api/api/transports" | python3 -c 'import json,sys; assert len(json.load(sys.stdin)) >= 8'
 curl --fail --silent --show-error -H 'Content-Type: application/json' \
