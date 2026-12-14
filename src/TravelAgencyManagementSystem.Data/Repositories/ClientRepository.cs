@@ -57,19 +57,18 @@ public class ClientRepository : IClientRepository
         Customer customer,
         CancellationToken cancellationToken = default)
     {
-        var profile = _context.Attach(customer);
-        profile.Property(c => c.FirstName).IsModified = true;
-        profile.Property(c => c.LastName).IsModified = true;
-        profile.Property(c => c.MiddleName).IsModified = true;
-        profile.Property(c => c.Phone).IsModified = true;
-        profile.Property(c => c.PassportNumber).IsModified = true;
-        try
+        var updated = await _context.Customers
+            .Where(existing => existing.Id == customer.Id)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(existing => existing.FirstName, customer.FirstName)
+                .SetProperty(existing => existing.LastName, customer.LastName)
+                .SetProperty(existing => existing.MiddleName, customer.MiddleName)
+                .SetProperty(existing => existing.Phone, customer.Phone)
+                .SetProperty(existing => existing.PassportNumber, customer.PassportNumber), cancellationToken);
+
+        if (updated == 0)
         {
-            await _context.SaveChangesAsync(cancellationToken);
-        }
-        finally
-        {
-            profile.State = EntityState.Detached;
+            throw new DbUpdateConcurrencyException("The customer profile no longer exists.");
         }
     }
 

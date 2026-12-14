@@ -1235,7 +1235,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch
         {
-            ProfileMessage = "Не удалось сохранить профиль. Проверьте подключение к базе данных.";
+            ProfileMessage = "Не удалось сохранить профиль. Повторите попытку.";
         }
     }
 

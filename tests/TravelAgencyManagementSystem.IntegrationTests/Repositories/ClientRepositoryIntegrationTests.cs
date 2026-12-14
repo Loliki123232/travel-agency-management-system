@@ -60,6 +60,20 @@ public sealed class ClientRepositoryIntegrationTests
         Assert.Equal(customer.FirstName, savedCustomer.FirstName);
         Assert.Equal(customer.LastName, savedCustomer.LastName);
         Assert.False(savedCustomer.IsAdmin);
+        // Сохраняем профиль в той же области, где зарегистрирован клиент.
+        // Контекст всё ещё отслеживает добавленный объект, а поиск вернул его копию.
+        savedCustomer.FirstName = "Пётр";
+        savedCustomer.Phone = "+79162345678";
+        await clientRepository.UpdateAsync(savedCustomer);
+
+        var updatedCustomer = await clientRepository.GetByIdAsync(customer.Id);
+        Assert.NotNull(updatedCustomer);
+        Assert.Equal("Пётр", updatedCustomer.FirstName);
+        Assert.Equal("+79162345678", updatedCustomer.Phone);
+        Assert.Equal(customer.Email, updatedCustomer.Email);
+        Assert.Equal(customer.PasswordHash, updatedCustomer.PasswordHash);
+        Assert.Equal(customer.IsAdmin, updatedCustomer.IsAdmin);
+
         // Проверяем, что PostgreSQL запрещает повторный Email.
         var duplicateCustomer = new Customer
         {
