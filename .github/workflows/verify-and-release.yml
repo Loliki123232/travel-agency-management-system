@@ -4,14 +4,14 @@ on:
     branches:
       - main
       - fix/project-issues
-      - release/windows-v2.0.2
+      - release/windows-v2.0.3
   pull_request:
 
 permissions:
   contents: read
 
 env:
-  WINDOWS_RELEASE_VERSION: v2.0.2
+  WINDOWS_RELEASE_VERSION: v2.0.3
 
 jobs:
   tests:
@@ -79,7 +79,7 @@ jobs:
           path: WindowsPackage/*
 
   packaged-deployment:
-    if: github.ref == 'refs/heads/release/windows-v2.0.2'
+    if: github.ref == 'refs/heads/release/windows-v2.0.3'
     needs: windows
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -150,7 +150,7 @@ jobs:
           }
 
   publish:
-    if: github.ref == 'refs/heads/release/windows-v2.0.2'
+    if: github.ref == 'refs/heads/release/windows-v2.0.3'
     needs: [tests, deployment, windows, packaged-deployment]
     runs-on: ubuntu-latest
     permissions:
@@ -164,6 +164,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > release-notes.txt <<'EOF'
+          Исправлено завершение Windows-приложения при отмене заказа и отклонении брони. Причина вводится в новом диалоге и сохраняется в истории статусов после подтверждения.
+
           Кнопка с глазиком показывает и скрывает пароль при входе, регистрации, смене и восстановлении пароля.
 
           Сценарий запуска проверяет доступ к PostgreSQL из сети Docker до запуска API. Если для существующего тома отсутствует прежний .env или не подходят параметры базы, сценарий объясняет причину. Для пустой базы по-прежнему автоматически создаётся демонстрационный администратор testadmin@gmail.com.
