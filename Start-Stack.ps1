@@ -15,10 +15,21 @@ $composeProject = @('compose')
 if ($ProjectName) { $composeProject += @('--project-name', $ProjectName) }
 
 if (-not (Test-Path -LiteralPath '.env')) {
-    $composeConfig = docker @composeProject --env-file '.env.example' config --format json
-    if ($LASTEXITCODE -ne 0) { throw 'The Docker Compose configuration could not be read.' }
-    $volumeName = (($composeConfig -join "`n") | ConvertFrom-Json).volumes.postgres_data.name
-    if (-not $volumeName) { throw 'The PostgreSQL volume name could not be resolved.' }
+    if ($ProjectName) {
+        $volumeName = "${ProjectName}_postgres_data"
+    }
+    else {
+        foreach ($key in 'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD') {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($key))) {
+                Remove-Item -LiteralPath "Env:$key" -ErrorAction SilentlyContinue
+            }
+        }
+
+        $composeConfig = docker @composeProject --env-file '.env.example' config --format json
+        if ($LASTEXITCODE -ne 0) { throw 'The Docker Compose configuration could not be read.' }
+        $volumeName = (($composeConfig -join "`n") | ConvertFrom-Json).volumes.postgres_data.name
+        if (-not $volumeName) { throw 'The PostgreSQL volume name could not be resolved.' }
+    }
 
     $volumes = docker volume ls --format '{{.Name}}'
     if ($LASTEXITCODE -ne 0) { throw 'The Docker volume list could not be read.' }
@@ -69,7 +80,12 @@ foreach ($key in 'TRAVEL_SEED_DEMO', 'TRAVEL_SEED_ADMIN') {
 # Compose gives process variables precedence over .env, so use the same validated settings for both.
 foreach ($key in 'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'TRAVEL_API_PORT', 'TRAVEL_SEED_DEMO', 'TRAVEL_SEED_ADMIN',
     'TRAVEL_SMTP_HOST', 'TRAVEL_SMTP_PORT', 'TRAVEL_SMTP_FROM', 'TRAVEL_SMTP_USERNAME', 'TRAVEL_SMTP_PASSWORD') {
-    [Environment]::SetEnvironmentVariable($key, $settings[$key], 'Process')
+    if ($settings.ContainsKey($key)) {
+        [Environment]::SetEnvironmentVariable($key, $settings[$key], 'Process')
+    }
+    else {
+        Remove-Item -LiteralPath "Env:$key" -ErrorAction SilentlyContinue
+    }
 }
 
 $composeArgs = $composeProject + @('--env-file', '.env')
@@ -103,7 +119,7 @@ do {
             # Do not pass database or SMTP credentials to the desktop process.
             foreach ($key in 'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'ConnectionStrings__DefaultConnection',
                 'TRAVEL_SMTP_HOST', 'TRAVEL_SMTP_PORT', 'TRAVEL_SMTP_FROM', 'TRAVEL_SMTP_USERNAME', 'TRAVEL_SMTP_PASSWORD') {
-                [Environment]::SetEnvironmentVariable($key, $null, 'Process')
+                Remove-Item -LiteralPath "Env:$key" -ErrorAction SilentlyContinue
             }
             return
         }
