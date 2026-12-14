@@ -7,6 +7,7 @@ using System.Xml.Linq;
 using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
+using TravelAgencyManagementSystem.Wpf.Controls;
 using TravelAgencyManagementSystem.Wpf.ViewModels;
 
 namespace TravelAgencyManagementSystem.Wpf;
@@ -49,20 +50,20 @@ public partial class MainWindow : Window
         }
     }
 
-    private void PasswordBox_OnPasswordChanged(
+    private void PasswordInput_OnPasswordChanged(
         object sender,
         RoutedEventArgs e)
     {
-        if (sender is PasswordBox passwordBox)
+        if (sender is PasswordEntry passwordInput)
         {
-            _viewModel.Password = passwordBox.Password;
+            _viewModel.Password = passwordInput.Password;
         }
     }
 
     private void PasswordConfirmation_OnPasswordChanged(object sender, RoutedEventArgs e)
     {
-        if (DataContext is MainViewModel viewModel && sender is PasswordBox passwordBox)
-            viewModel.PasswordConfirmation = passwordBox.Password;
+        if (DataContext is MainViewModel viewModel && sender is PasswordEntry passwordInput)
+            viewModel.PasswordConfirmation = passwordInput.Password;
     }
 
     private void ResetPassword_OnClick(object sender, RoutedEventArgs e)
@@ -90,7 +91,8 @@ public partial class MainWindow : Window
         PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(MainViewModel.PasswordConfirmation) &&
-            string.IsNullOrEmpty(_viewModel.PasswordConfirmation))
+            string.IsNullOrEmpty(_viewModel.PasswordConfirmation) &&
+            !string.IsNullOrEmpty(PasswordConfirmationInput.Password))
             PasswordConfirmationInput.Clear();
 
         if (e.PropertyName == nameof(MainViewModel.Password) &&

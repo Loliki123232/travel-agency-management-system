@@ -13,7 +13,7 @@ public partial class ChangePasswordWindow : Window
         InitializeComponent();
     }
 
-    private void CurrentPassword_OnLoaded(object sender, RoutedEventArgs e) => CurrentPassword.Focus();
+    private void CurrentPassword_OnLoaded(object sender, RoutedEventArgs e) => CurrentPassword.FocusInput();
 
     private async void Save_OnClick(object sender, RoutedEventArgs e)
     {
