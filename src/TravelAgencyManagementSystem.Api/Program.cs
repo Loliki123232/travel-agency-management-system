@@ -120,7 +120,9 @@ await using (var scope = app.Services.CreateAsyncScope())
     }
     catch (Exception exception)
     {
-        app.Logger.LogError("DATABASE_CONNECTION: {ExceptionType}", exception.GetType().Name);
+        var postgresError = exception.InnerException as PostgresException ?? exception as PostgresException;
+        app.Logger.LogError("DATABASE_CONNECTION: {ExceptionType}, SQLSTATE {SqlState}",
+            exception.GetType().Name, postgresError?.SqlState);
         return 1;
     }
     try

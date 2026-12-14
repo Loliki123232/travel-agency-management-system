@@ -11,7 +11,21 @@ if ($LASTEXITCODE -ne 0) {
     throw 'Docker Engine is unavailable. Open Docker Desktop and wait for Engine running.'
 }
 
+$composeProject = @('compose')
+if ($ProjectName) { $composeProject += @('--project-name', $ProjectName) }
+
 if (-not (Test-Path -LiteralPath '.env')) {
+    $composeConfig = docker @composeProject --env-file '.env.example' config --format json
+    if ($LASTEXITCODE -ne 0) { throw 'The Docker Compose configuration could not be read.' }
+    $volumeName = (($composeConfig -join "`n") | ConvertFrom-Json).volumes.postgres_data.name
+    if (-not $volumeName) { throw 'The PostgreSQL volume name could not be resolved.' }
+
+    $volumes = docker volume ls --format '{{.Name}}'
+    if ($LASTEXITCODE -ne 0) { throw 'The Docker volume list could not be read.' }
+    if ($volumes -contains $volumeName) {
+        throw "Existing PostgreSQL volume '$volumeName'. Copy the .env file from the previous installation into this folder."
+    }
+
     $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
     try {
         $bytes = New-Object byte[] 24
@@ -58,16 +72,19 @@ foreach ($key in 'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'TRAVEL_AP
     [Environment]::SetEnvironmentVariable($key, $settings[$key], 'Process')
 }
 
-$composeArgs = @('compose', '--env-file', '.env')
-if ($ProjectName) { $composeArgs += @('--project-name', $ProjectName) }
+$composeArgs = $composeProject + @('--env-file', '.env')
 
-docker @composeArgs up -d --wait --wait-timeout 90 postgres
+docker @composeArgs up -d --no-recreate --wait --wait-timeout 90 postgres
 if ($LASTEXITCODE -ne 0) {
     throw 'PostgreSQL did not reach a ready state. Check docker compose logs postgres.'
 }
 
-$checkSql = 'export PGPASSWORD=$POSTGRES_PASSWORD; exec psql -w -h 127.0.0.1 -U $POSTGRES_USER -d $POSTGRES_DB -Atqc SELECT\ 1'
-$result = docker @composeArgs exec -T postgres sh -c $checkSql
+# Use the Compose network so PostgreSQL applies the same remote authentication rules as for the API.
+$checkSql = 'export PGPASSWORD=$POSTGRES_PASSWORD; exec psql -w -h postgres -U $POSTGRES_USER -d $POSTGRES_DB -Atqc SELECT\ 1'
+$result = & {
+    $ErrorActionPreference = 'Continue'
+    docker @composeArgs run --rm --no-deps -T --entrypoint sh postgres -c $checkSql 2>$null
+}
 if ($LASTEXITCODE -ne 0 -or $result -ne '1') {
     throw 'PostgreSQL rejected the database or credentials in .env. Restore the settings used to create the existing volume.'
 }

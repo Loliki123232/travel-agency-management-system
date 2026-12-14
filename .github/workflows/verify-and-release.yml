@@ -4,14 +4,14 @@ on:
     branches:
       - main
       - fix/project-issues
-      - release/windows-v2.0.1
+      - release/windows-v2.0.2
   pull_request:
 
 permissions:
   contents: read
 
 env:
-  WINDOWS_RELEASE_VERSION: v2.0.1
+  WINDOWS_RELEASE_VERSION: v2.0.2
 
 jobs:
   tests:
@@ -79,7 +79,7 @@ jobs:
           path: WindowsPackage/*
 
   packaged-deployment:
-    if: github.ref == 'refs/heads/release/windows-v2.0.1'
+    if: github.ref == 'refs/heads/release/windows-v2.0.2'
     needs: windows
     runs-on: ubuntu-latest
     timeout-minutes: 12
@@ -108,7 +108,41 @@ jobs:
             if ($LASTEXITCODE -ne 0 -or $admin -ne 'testadmin@gmail.com') {
               throw 'The packaged API did not create exactly one demo administrator.'
             }
-            Write-Output 'The packaged API started and created the demo administrator.'
+            $originalDatabase = docker compose -p $project ps -q postgres
+            if ($LASTEXITCODE -ne 0 -or !$originalDatabase) { throw 'The PostgreSQL container was not found.' }
+
+            Move-Item -LiteralPath '.env' -Destination '.env.test-backup'
+            try {
+              try {
+                & ./Start-Stack.ps1 -ProjectName $project
+                throw 'The launcher accepted an existing volume with no .env.'
+              } catch {
+                if ($_.Exception.Message -notlike 'Existing PostgreSQL volume*') { throw }
+              }
+              if (Test-Path -LiteralPath '.env') { throw 'The launcher generated credentials for an existing volume.' }
+            } finally {
+              Move-Item -LiteralPath '.env.test-backup' -Destination '.env' -Force
+            }
+
+            $originalEnvironment = [IO.File]::ReadAllBytes((Join-Path $package '.env'))
+            $badEnvironment = [Text.Encoding]::UTF8.GetString($originalEnvironment) -replace '(?m)^POSTGRES_PASSWORD=[^\r\n]+', 'POSTGRES_PASSWORD=wrong-release-test-password'
+            [IO.File]::WriteAllText((Join-Path $package '.env'), $badEnvironment)
+            try {
+              try {
+                & ./Start-Stack.ps1 -ProjectName $project
+                throw 'The launcher accepted an incorrect database password.'
+              } catch {
+                if ($_.Exception.Message -notlike 'PostgreSQL rejected the database or credentials*') { throw }
+              }
+              $currentDatabase = docker compose -p $project ps -q postgres
+              if ($LASTEXITCODE -ne 0 -or $originalDatabase -ne $currentDatabase) {
+                throw 'The launcher replaced the existing database container when credentials were rejected.'
+              }
+            } finally {
+              [IO.File]::WriteAllBytes((Join-Path $package '.env'), $originalEnvironment)
+            }
+            & ./Start-Stack.ps1 -ProjectName $project
+            Write-Output 'The packaged API started, created the administrator, and rejected missing or incorrect settings for an existing volume.'
           } finally {
             if (Test-Path -LiteralPath '.env') {
               docker compose -p $project down --volumes
@@ -116,7 +150,7 @@ jobs:
           }
 
   publish:
-    if: github.ref == 'refs/heads/release/windows-v2.0.1'
+    if: github.ref == 'refs/heads/release/windows-v2.0.2'
     needs: [tests, deployment, windows, packaged-deployment]
     runs-on: ubuntu-latest
     permissions:
@@ -130,7 +164,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > release-notes.txt <<'EOF'
-          При запуске с пустой базой приложение автоматически создаёт демонстрационного администратора testadmin@gmail.com. Существующие учётные записи сохраняются. Если база уже содержит пользователей и в ней ещё нет администратора, примените команду grant-first-admin из инструкции в репозитории.
+          Сценарий запуска проверяет доступ к PostgreSQL из сети Docker до запуска API. Если для существующего тома отсутствует прежний .env или не подходят параметры базы, сценарий объясняет причину. Для пустой базы по-прежнему автоматически создаётся демонстрационный администратор testadmin@gmail.com.
 
           Для Windows x64 распакуйте ZIP, запустите Docker Desktop и откройте Start.cmd. При обновлении перенесите существующий .env в новую папку до первого запуска. Том проекта travel-agency-release с прежними данными используется повторно.
           EOF
