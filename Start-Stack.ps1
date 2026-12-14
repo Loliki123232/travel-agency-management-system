@@ -47,11 +47,13 @@ if ($settings.ContainsKey('TRAVEL_API_PORT') -and
     (-not [int]::TryParse($settings.TRAVEL_API_PORT, [ref]$port) -or $port -lt 1024 -or $port -gt 65535)) {
     throw 'Set TRAVEL_API_PORT in .env to a TCP port from 1024 to 65535.'
 }
-if ($settings.ContainsKey('TRAVEL_SEED_DEMO') -and $settings.TRAVEL_SEED_DEMO -notin @('true', 'false')) {
-    throw 'Set TRAVEL_SEED_DEMO to true or false.'
+foreach ($key in 'TRAVEL_SEED_DEMO', 'TRAVEL_SEED_ADMIN') {
+    if ($settings.ContainsKey($key) -and $settings[$key] -notin @('true', 'false')) {
+        throw "Set $key in .env to true or false."
+    }
 }
 # Compose gives process variables precedence over .env, so use the same validated settings for both.
-foreach ($key in 'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'TRAVEL_API_PORT', 'TRAVEL_SEED_DEMO',
+foreach ($key in 'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'TRAVEL_API_PORT', 'TRAVEL_SEED_DEMO', 'TRAVEL_SEED_ADMIN',
     'TRAVEL_SMTP_HOST', 'TRAVEL_SMTP_PORT', 'TRAVEL_SMTP_FROM', 'TRAVEL_SMTP_USERNAME', 'TRAVEL_SMTP_PASSWORD') {
     [Environment]::SetEnvironmentVariable($key, $settings[$key], 'Process')
 }

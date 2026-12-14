@@ -142,6 +142,20 @@ await using (var scope = app.Services.CreateAsyncScope())
         return granted ? 0 : 1;
     }
 
+    if (builder.Configuration.GetValue("SeedDemoAdmin", false))
+    {
+        try
+        {
+            if (await Administration.CreateDemoAdminIfEmptyAsync(db))
+                app.Logger.LogInformation("Demo administrator created for a new database.");
+        }
+        catch (Exception exception)
+        {
+            app.Logger.LogError("DEMO_ADMIN: {ExceptionType}", exception.GetType().Name);
+            return 1;
+        }
+    }
+
     if (builder.Configuration.GetValue("SeedDemoData", true))
     {
         try

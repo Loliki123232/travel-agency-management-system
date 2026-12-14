@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Net.Sockets;
+using Npgsql;
 using TravelAgencyManagementSystem.Contracts.DTOs;
 using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Domain.Enums;
@@ -12,6 +13,58 @@ public sealed class ApiBookingTests
 {
     [Fact]
     public Task DesktopApi_BookingAndPaymentPersistAcrossRestarts() => PostgresTestDatabase.RunAsync(VerifyAsync);
+
+    [Fact]
+    public Task DesktopApi_SeedsAnAdminOnlyInAnEmptyDatabaseAndPreservesThePassword() =>
+        PostgresTestDatabase.RunAsync(VerifyDemoAdminAsync);
+
+    [Fact]
+    public Task DesktopApi_DoesNotPromoteAnExistingAccountWithTheDemoEmail() =>
+        PostgresTestDatabase.RunAsync(VerifyExistingAccountAsync);
+
+    private const string DemoAdminEmail = "testadmin@gmail.com";
+    private const string ChangedDemoPassword = "Changed-fixture-281";
+
+    private static async Task VerifyDemoAdminAsync(string connection)
+    {
+        int adminId;
+        await using (var server = await TestApi.StartAsync(connection, seedDemoAdmin: true))
+        {
+            await using var db = new NpgsqlConnection(connection);
+            await db.OpenAsync();
+            await using var admin = new NpgsqlCommand(
+                """UPDATE "Customers" SET "PasswordHash" = $1 WHERE "Email" = $2 AND "IsAdmin" RETURNING "Id" """, db);
+            admin.Parameters.AddWithValue(BCrypt.Net.BCrypt.HashPassword(ChangedDemoPassword));
+            admin.Parameters.AddWithValue(DemoAdminEmail);
+            adminId = Assert.IsType<int>(await admin.ExecuteScalarAsync());
+        }
+
+        await using var restarted = await TestApi.StartAsync(connection, seedDemoAdmin: true);
+        using var session = restarted.NewClient();
+        var login = await PostAsync<LoginResult>(session, "api/auth/login", new LoginRequest(DemoAdminEmail, ChangedDemoPassword));
+        Assert.True(login.Success);
+        var customer = Assert.IsType<ClientDto>(login.Client);
+        Assert.True(customer.IsAdmin);
+        Assert.Equal(adminId, customer.Id);
+        Assert.Single((await session.GetFromJsonAsync<ClientDto[]>("api/admin/clients"))!);
+    }
+
+    private static async Task VerifyExistingAccountAsync(string connection)
+    {
+        await using (var server = await TestApi.StartAsync(connection))
+        {
+            using var customer = server.NewClient();
+            var account = await RegisterAndLoginAsync(customer, DemoAdminEmail);
+            Assert.False(account.IsAdmin);
+        }
+
+        await using var restarted = await TestApi.StartAsync(connection, seedDemoAdmin: true);
+        using var session = restarted.NewClient();
+        var login = await PostAsync<LoginResult>(session, "api/auth/login", new LoginRequest(DemoAdminEmail, Password));
+        Assert.True(login.Success);
+        Assert.False(Assert.IsType<ClientDto>(login.Client).IsAdmin);
+        Assert.Equal(HttpStatusCode.Forbidden, (await session.GetAsync("api/admin/clients")).StatusCode);
+    }
 
     private static async Task VerifyAsync(string connection)
     {
@@ -30,7 +83,7 @@ public sealed class ApiBookingTests
             Assert.Equal(HttpStatusCode.NoContent, (await customer.PutAsJsonAsync($"api/clients/{own.Id}",
                 new ProfileRequest("Анна", "Морозова", null, "+79162345678", "1234567890"))).StatusCode);
 
-            using (var grant = TestApi.StartProcess(connection, server.Url, "grant-first-admin", "admin@example.test"))
+            using (var grant = TestApi.StartProcess(connection, server.Url, args: ["grant-first-admin", "admin@example.test"]))
             {
                 await grant.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(45));
                 Assert.Equal(0, grant.ExitCode);
@@ -115,14 +168,14 @@ public sealed class ApiBookingTests
         internal Uri Url => url;
         internal HttpClient NewClient() => new() { BaseAddress = url };
 
-        internal static async Task<TestApi> StartAsync(string connection)
+        internal static async Task<TestApi> StartAsync(string connection, bool seedDemoAdmin = false)
         {
             var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start();
             var port = ((IPEndPoint)listener.LocalEndpoint).Port;
             listener.Stop();
             var address = new Uri($"http://127.0.0.1:{port}/");
-            var server = new TestApi(StartProcess(connection, address), address);
+            var server = new TestApi(StartProcess(connection, address, seedDemoAdmin: seedDemoAdmin), address);
             try
             {
                 using var client = server.NewClient();
@@ -148,7 +201,7 @@ public sealed class ApiBookingTests
             }
         }
 
-        internal static Process StartProcess(string connection, Uri address, params string[] args)
+        internal static Process StartProcess(string connection, Uri address, bool seedDemoAdmin = false, params string[] args)
         {
             var root = AppContext.BaseDirectory;
             var test = typeof(ApiBookingTests).Assembly.GetName().Name;
@@ -159,6 +212,7 @@ public sealed class ApiBookingTests
             info.Environment["ConnectionStrings__DefaultConnection"] = connection;
             info.Environment["ASPNETCORE_URLS"] = address.ToString();
             info.Environment["SeedDemoData"] = "true";
+            info.Environment["SeedDemoAdmin"] = seedDemoAdmin ? "true" : "false";
             return Process.Start(info) ?? throw new InvalidOperationException("Failed to start API.");
         }
 

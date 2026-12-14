@@ -16,6 +16,7 @@ POSTGRES_USER=travel_ci
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 TRAVEL_API_PORT=15080
 TRAVEL_SEED_DEMO=true
+TRAVEL_SEED_ADMIN=true
 EOF
 
 compose=(docker compose -p "$project" --env-file "$fixture")
@@ -37,7 +38,8 @@ curl --fail --silent --show-error -H 'Content-Type: application/json' \
 "${compose[@]}" exec -T postgres pg_dump -U travel_ci -d travel_ci -Fc > "$dump"
 "${compose[@]}" exec -T postgres createdb -U travel_ci travel_ci_restored
 "${compose[@]}" exec -T postgres pg_restore -U travel_ci -d travel_ci_restored --exit-on-error < "$dump"
-test "$("${compose[@]}" exec -T postgres psql -U travel_ci -d travel_ci_restored -Atc 'SELECT count(*) FROM "Customers"')" = 1
+test "$("${compose[@]}" exec -T postgres psql -U travel_ci -d travel_ci_restored -Atc 'SELECT count(*) FROM "Customers"')" = 2
+test "$("${compose[@]}" exec -T postgres psql -U travel_ci -d travel_ci_restored -Atc 'SELECT "Email" FROM "Customers" WHERE "IsAdmin"')" = testadmin@gmail.com
 
 "${compose[@]}" restart api
 curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-all-errors --retry-delay 2 "$api/health"
