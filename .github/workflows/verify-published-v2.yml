@@ -1,0 +1,67 @@
+name: Verify the published v2.0.0 ZIP
+on:
+  push:
+    branches:
+      - verify/issue-10-release
+permissions:
+  contents: read
+jobs:
+  packaged-compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Download and verify published Windows ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          archive=TravelAgencyManagementSystem-v2.0.0-win-x64.zip
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v2.0.0/$archive"
+          curl --retry 3 --fail --location --silent --show-error --output "$archive" "$url"
+          curl --retry 3 --fail --location --silent --show-error --output "$archive.sha256" "$url.sha256"
+          sha256sum --check "$archive.sha256"
+          unzip -q "$archive" -d issue10-release
+          test ! -e issue10-release/.env
+          test -f issue10-release/app/TravelAgencyManagementSystem.Wpf.exe
+          test -f issue10-release/Start.cmd
+      - name: Run the packaged Compose stack from a fresh directory
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location (Join-Path $env:RUNNER_TEMP 'issue10-release')
+          $project = "issue10-$($env:GITHUB_RUN_ID)-$($env:GITHUB_RUN_ATTEMPT)"
+          $compose = @('compose','--project-name',$project,'--env-file','.env')
+          try {
+            & ./Start-Stack.ps1 -ProjectName $project
+            if (!(Test-Path -LiteralPath '.env')) { throw 'The launcher did not create .env.' }
+            $envHash = (Get-FileHash -LiteralPath '.env' -Algorithm SHA256).Hash
+            $base = $env:TravelAgencyApi__BaseUrl
+            if ((Invoke-RestMethod "$($base)health").status -ne 'ready') { throw 'API health check failed.' }
+            $openapi = Invoke-RestMethod "$($base)openapi/v1.json"
+            if (!$openapi.paths.'/api/trips/quote') { throw 'OpenAPI booking routes are missing.' }
+            if ((Invoke-RestMethod "$($base)api/transports").Count -lt 8) { throw 'Demo transport catalogue is empty.' }
+            $pgContainer = docker @compose ps -q postgres
+            if ($LASTEXITCODE -ne 0 -or !$pgContainer) { throw 'PostgreSQL container is missing.' }
+            $portBindings = docker inspect --format '{{json .HostConfig.PortBindings}}' $pgContainer
+            if ($LASTEXITCODE -ne 0 -or $portBindings -notin 'null', '{}') { throw 'PostgreSQL published a host port.' }
+            $login = @{ email = 'issue10@example.test'; password = 'Test-Archive-010' } | ConvertTo-Json -Compress
+            $registration = Invoke-RestMethod "$($base)api/auth/register" -Method Post -ContentType 'application/json' -Body $login
+            if (!$registration.success) { throw 'Registration failed after first startup.' }
+
+            docker @compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f /tmp/issue10.dump && createdb -U "$POSTGRES_USER" issue10_restore && pg_restore -U "$POSTGRES_USER" -d issue10_restore --exit-on-error /tmp/issue10.dump'
+            if ($LASTEXITCODE -ne 0) { throw 'Backup/restore failed in the packaged stack.' }
+            $restored = docker @compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d issue10_restore -Atqc ''SELECT count(*) FROM "Customers"'''
+            if ($LASTEXITCODE -ne 0 -or $restored -ne '1') { throw 'The restored database is missing the test user.' }
+
+            docker @compose down
+            if ($LASTEXITCODE -ne 0) { throw 'Compose shutdown failed.' }
+            & ./Start-Stack.ps1 -ProjectName $project
+            if ((Get-FileHash -LiteralPath '.env' -Algorithm SHA256).Hash -ne $envHash) { throw 'Relaunch replaced the existing .env.' }
+            $loginResult = Invoke-RestMethod "$($base)api/auth/login" -Method Post -ContentType 'application/json' -Body $login
+            if (!$loginResult.success) { throw 'The user did not survive re-creation of the containers.' }
+            Write-Output 'Published ZIP: clean startup, existing environment and data, demo seed, OpenAPI, and backup/restore passed.'
+          } finally {
+            if (Test-Path -LiteralPath '.env') {
+              docker @compose down --volumes
+            }
+          }
