@@ -4,11 +4,14 @@ on:
     branches:
       - main
       - fix/project-issues
-      - release/windows-v2.0.0
+      - release/windows-v2.0.1
   pull_request:
 
 permissions:
   contents: read
+
+env:
+  WINDOWS_RELEASE_VERSION: v2.0.1
 
 jobs:
   tests:
@@ -63,7 +66,10 @@ jobs:
             if (!(Test-Path -LiteralPath (Join-Path $package $file))) { throw "Missing $file" }
           }
           if (Get-ChildItem "$package/app" -Filter '*Npgsql*') { throw 'PostgreSQL provider is present in the client.' }
-          $zip = 'TravelAgencyManagementSystem-v2.0.0-win-x64.zip'
+          $readme = Join-Path $package 'README.txt'
+          $guide = Get-Content -Raw -Encoding utf8 -LiteralPath $readme
+          Set-Content -LiteralPath $readme -Encoding utf8 -NoNewline -Value ($guide.Replace('v2.0.0', $env:WINDOWS_RELEASE_VERSION))
+          $zip = "TravelAgencyManagementSystem-${env:WINDOWS_RELEASE_VERSION}-win-x64.zip"
           Compress-Archive -Path "$package/*" -DestinationPath "$ResultsFolder/$zip"
           $hash = (Get-FileHash -LiteralPath "$ResultsFolder/$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
           "$hash  $zip" | Set-Content -Encoding ascii "$ResultsFolder/$zip.sha256"
@@ -72,9 +78,46 @@ jobs:
           name: windows-x64
           path: WindowsPackage/*
 
+  packaged-deployment:
+    if: github.ref == 'refs/heads/release/windows-v2.0.1'
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+          path: WindowsPackage
+      - name: Start the packaged Docker stack with an empty database
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = "WindowsPackage/TravelAgencyManagementSystem-${env:WINDOWS_RELEASE_VERSION}-win-x64.zip"
+          $expected = ((Get-Content -LiteralPath "$zip.sha256") -split '\s+')[0]
+          if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ine $expected) {
+            throw 'Windows archive checksum differs from the Windows build.'
+          }
+          $package = Join-Path $env:RUNNER_TEMP 'release-smoke'
+          Expand-Archive -LiteralPath $zip -DestinationPath $package
+          Set-Location -LiteralPath $package
+          if (Test-Path -LiteralPath '.env') { throw 'The archive includes a local .env file.' }
+          $project = "travel-release-ci-${env:GITHUB_RUN_ID}-${env:GITHUB_RUN_ATTEMPT}"
+          try {
+            & ./Start-Stack.ps1 -ProjectName $project
+            $admin = docker compose -p $project exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc ''SELECT "Email" FROM "Customers" WHERE "IsAdmin"'''
+            if ($LASTEXITCODE -ne 0 -or $admin -ne 'testadmin@gmail.com') {
+              throw 'The packaged API did not create exactly one demo administrator.'
+            }
+            Write-Output 'The packaged API started and created the demo administrator.'
+          } finally {
+            if (Test-Path -LiteralPath '.env') {
+              docker compose -p $project down --volumes
+            }
+          }
+
   publish:
-    if: github.ref == 'refs/heads/release/windows-v2.0.0'
-    needs: [tests, deployment, windows]
+    if: github.ref == 'refs/heads/release/windows-v2.0.1'
+    needs: [tests, deployment, windows, packaged-deployment]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -87,11 +130,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > release-notes.txt <<'EOF'
-          Настольный клиент работает через ASP.NET Core API. Docker Compose запускает API и PostgreSQL.
-          Добавлены проверка города и дат бронирования, тарифы за ночь для питания и обновление демонстрационного каталога.
+          При запуске с пустой базой приложение автоматически создаёт демонстрационного администратора testadmin@gmail.com. Существующие учётные записи сохраняются. Если база уже содержит пользователей и в ней ещё нет администратора, примените команду grant-first-admin из инструкции в репозитории.
 
           Для Windows x64 распакуйте ZIP, запустите Docker Desktop и откройте Start.cmd. При обновлении перенесите существующий .env в новую папку до первого запуска. Том проекта travel-agency-release с прежними данными используется повторно.
           EOF
-          gh release create v2.0.0 TravelAgencyManagementSystem-v2.0.0-win-x64.zip* \
+          gh release create "$WINDOWS_RELEASE_VERSION" "TravelAgencyManagementSystem-${WINDOWS_RELEASE_VERSION}-win-x64.zip" "TravelAgencyManagementSystem-${WINDOWS_RELEASE_VERSION}-win-x64.zip.sha256" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --notes-file release-notes.txt \
-            --title "Travel Agency Management System v2.0.0"
+            --title "Travel Agency Management System $WINDOWS_RELEASE_VERSION"
