@@ -1,4 +1,6 @@
 # Курсовое проектирование. Этап 1  
+
+> Этот этап фиксирует ход разработки. Актуальная версия описана в [технической документации](implementation-status.md).
 ## Разработка перечня артефактов и протоколов проекта
 
 **Тема курсового проекта:** «Разработка системы управления туристическим агентством»
@@ -118,19 +120,11 @@ git checkout -b Docs/project-artifacts
 
 ```mermaid
 flowchart TD
-    WPF["Wpf: представления, ViewModel, DI"] --> Services["Services: бизнес-операции и интерфейсы"]
-    WPF --> Data["Data: реализации репозиториев и EF Core"]
-    WPF --> Infrastructure["Infrastructure: HTTP и SMTP"]
-    Services --> Contracts["Contracts: запросы и результаты"]
-    Services --> Domain["Domain: сущности и правила"]
-    Data --> Services
-    Data --> Domain
-    Infrastructure --> Services
-    Data --> PostgreSQL[("PostgreSQL 17")]
-    Infrastructure --> APIs["Nominatim, OSRM и SMTP"]
+    WPF["Клиент WPF"] -->|"HTTP и JSON"| API["ASP.NET Core API"]
+    API --> S["Сервисы учётных записей, каталогов и поездок"]
+    S --> DB["EF Core и PostgreSQL"]
+    S --> GEO["Картографические сервисы"]
 ```
-
-WPF собирает зависимости при запуске. `Services` определяет интерфейсы репозиториев и внешних сервисов. Их реализации подключаются через DI. Обращения к PostgreSQL идут через EF Core и Npgsql.
 
 # 6. Структура решения
 
@@ -201,17 +195,7 @@ TravelAgencyManagementSystem.sln
 
 # 10. Описание API
 
-Экран WPF вызывает интерфейсы и сервисы внутри процесса. Собственного HTTP-сервера в проекте нет.
-
-| Точка входа | Назначение |
-|---|---|
-| `IAuthService.LoginAsync`, `RegisterAsync`, `ChangePasswordAsync` | Вход, регистрация, смена пароля |
-| `PasswordResetService.RequestAsync`, `ResetAsync` | Выдача кода и установка нового пароля |
-| `IDistanceService.GetDistanceKmAsync` | Получение расстояния |
-| `ITransportPricingService.CalculateAtRate` | Стоимость по тарифу выбранного рейса |
-| `IHotelPricingService.CalculateTotal` | Проживание и услуги |
-| `ITripService.CreateAsync`, `ChangeStatusAsync`, `CancelAsync`, `ReversePaymentAsync` | Создание заказа и изменение статуса |
-| `ITransportRepository.FindAsync`, `IHotelRepository.GetWithServicesAsync` | Чтение каталогов |
+WPF обращается к ASP.NET Core API по HTTP. [Контракты и схемы запросов](project-artifacts/contracts.md).
 
 # 11. Протокол взаимодействия № 1
 

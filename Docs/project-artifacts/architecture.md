@@ -1,53 +1,19 @@
 # 5. Архитектурная схема
 
-Для проекта выбрана модульная архитектура.
-
 ```mermaid
-flowchart TD
-    WPF["TourApp.Wpf<br/>Views + ViewModels"]
-    Services["TourApp.Services"]
-    Customer["CustomerModule"]
-    Catalog["CatalogModule"]
-    Rental["RentalModule"]
-    Infra["TourApp.Infrastructure<br/>DeliveryModule / DistanceService"]
-    Nominatim["Nominatim API"]
-    OSRM["OSRM API"]
-    Data["TourApp.Data<br/>Repositories / TourDbContext"]
-    PG[("PostgreSQL")]
-    Domain["TourApp.Domain<br/>(сущности, enum'ы)"]
-    Contracts["TourApp.Contracts<br/>(DTO, Requests)"]
-
-    WPF -- "DI + DTO" --> Services
-    Services --- Customer
-    Services --- Catalog
-    Services --- Rental
-    Customer --> Rental
-    Catalog --> Rental
-    Rental -- "вызывает" --> Infra
-    Infra --> Nominatim
-    Infra --> OSRM
-    Infra -- "Services → Data" --> Data
-    Data --> PG
-
-    Domain -. "используется всеми" .- WPF
-    Domain -. "используется всеми" .- Services
-    Domain -. "используется всеми" .- Data
-    Domain -. "используется всеми" .- Infra
-
-    Contracts -. "используется WPF" .- WPF
-    Contracts -. "используется Services" .- Services
+flowchart LR
+    WPF["Wpf / MVVM"] -->|"HTTP JSON, сеанс пользователя"| API["TravelAgencyManagementSystem.Api"]
+    API --> S[Services]
+    S --> D[Domain]
+    API --> R[Data]
+    S -.->|"интерфейсы репозиториев"| R
+    R --> P[("PostgreSQL 17")]
+    S -.-> I[Infrastructure]
+    I -->|"HTTP / SMTP"| E["Nominatim / OSRM / внешний почтовый сервер"]
 ```
 
-Центральным модулем бизнес-процесса является `RentalModule`.
+Клиент и сервер разделены процессами. Сервер выдаёт cookie сеанса и проверяет владельца, роль и актуальность пароля. Идентификатор инициатора сервер определяет из сеанса. Для показа своего заказа клиент получает текущий статус. API возвращает историю администратору.
 
-При создании заказа он:
+Хранилище PostgreSQL находится во внутренней сети Docker Compose. Доступный клиенту порт на Windows привязан к loopback. Удалённые подключения WPF поддерживаются по HTTPS.
 
-1. получает данные клиента из CustomerModule;
-2. получает данные о рейсе (тип транспорта, города, дата) из CatalogModule;
-3. получает данные об отеле и его услугах из CatalogModule;
-4. рассчитывает расстояние между городами через DeliveryModule;
-5. рассчитывает стоимость транспорта через ITransportPricingService;
-6. рассчитывает стоимость отеля с учётом выбранных услуг через IHotelPricingService;
-7. создаёт поездку и сохраняет её через ITripRepository в TourApp.Data
-
----
+[Решение о переходе на API](decisions/ADR-004-http-api.md).
