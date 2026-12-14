@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Domain.Enums;
@@ -12,7 +12,8 @@ public partial class HotelServiceCardViewModel : ObservableObject
         Id = service.Id;
         Name = service.Name;
         Category = GetCategoryName(service.Category);
-        Price = $"{service.Price.ToString("N2", CultureInfo.CurrentCulture)} ₽";
+        Price = $"{service.Price.ToString("N2", CultureInfo.CurrentCulture)} ₽" +
+            (service.Category == HotelServiceCategory.Meal ? " / ночь" : " за услугу");
     }
 
     public Guid Id { get; }

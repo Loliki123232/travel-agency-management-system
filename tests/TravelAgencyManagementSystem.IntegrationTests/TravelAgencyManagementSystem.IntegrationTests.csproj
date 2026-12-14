@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
@@ -20,7 +20,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\TravelAgencyManagementSystem.Data\TravelAgencyManagementSystem.Data.csproj" />
+    <ProjectReference Include="..\..\src\TravelAgencyManagementSystem.Api\TravelAgencyManagementSystem.Api.csproj" />
+        <ProjectReference Include="..\..\src\TravelAgencyManagementSystem.Data\TravelAgencyManagementSystem.Data.csproj" />
     <ProjectReference Include="..\..\src\TravelAgencyManagementSystem.Services\TravelAgencyManagementSystem.Services.csproj" />
     <ProjectReference Include="..\..\src\TravelAgencyManagementSystem.Infrastructure\TravelAgencyManagementSystem.Infrastructure.csproj" />
   </ItemGroup>

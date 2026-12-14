@@ -16,7 +16,7 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261208222552_AddTransportRouteDistance";
+    public override string LastMigrationId => "20261214162947_AddTripCheckInDate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -236,6 +236,9 @@ partial class TourDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("uuid");
+
+                b.Property<DateOnly?>("CheckInDate")
+                    .HasColumnType("date");
 
                 b.Property<int>("CustomerId")
                     .HasColumnType("integer");

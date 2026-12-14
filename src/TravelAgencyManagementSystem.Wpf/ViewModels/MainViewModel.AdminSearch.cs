@@ -1,9 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.DependencyInjection;
 using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Domain.Enums;
-using TravelAgencyManagementSystem.Services.Interfaces.Repositories;
 
 namespace TravelAgencyManagementSystem.Wpf.ViewModels;
 
@@ -62,15 +60,30 @@ public partial class MainViewModel
 
         try
         {
-            using var scope = _scopeFactory.CreateScope();
-            var clients = scope.ServiceProvider.GetRequiredService<IClientRepository>();
-            var changed = await clients.TrySetAdminRoleAsync(actor.Id, target.Id, grant);
+            var changed = await _api.SetAdminRoleAsync(target.Id, grant);
             await LoadAdminAsync();
             AdminMessage = changed ? "Роль учётной записи обновлена." : "Роль изменить не удалось.";
         }
         catch (Exception)
         {
             AdminMessage = "Не удалось изменить роль. Проверьте текущие права и повторите попытку.";
+        }
+    }
+    [RelayCommand]
+    private async Task RefreshDemoCatalogAsync()
+    {
+        if (CurrentClient?.IsAdmin != true) return;
+        try
+        {
+            await _api.RefreshDemoAsync();
+            Hotels.Clear();
+            Transports.Clear();
+            await LoadAdminAsync();
+            AdminMessage = "Отсутствующие демонстрационные позиции добавлены.";
+        }
+        catch (Exception)
+        {
+            AdminMessage = "Не удалось обновить демонстрационный каталог.";
         }
     }
 }

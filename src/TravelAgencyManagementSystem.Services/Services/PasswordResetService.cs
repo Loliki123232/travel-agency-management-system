@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Extensions.Logging;
 using System.Net.Mail;
 using System.Security.Cryptography;
 using TravelAgencyManagementSystem.Contracts.DTOs;
@@ -7,7 +8,8 @@ using TravelAgencyManagementSystem.Services.Interfaces.Repositories;
 
 namespace TravelAgencyManagementSystem.Services.Services;
 
-public sealed class PasswordResetService(IClientRepository clients, IPasswordResetEmail email)
+public sealed class PasswordResetService(IClientRepository clients, IPasswordResetEmail email,
+    ILogger<PasswordResetService>? logger = null)
 {
     public async Task<OperationResult> RequestAsync(string address, CancellationToken cancellationToken = default)
     {
@@ -32,9 +34,9 @@ public sealed class PasswordResetService(IClientRepository clients, IPasswordRes
         {
             await email.SendCodeAsync(customer.Email, code, cancellationToken);
         }
-        catch (SmtpException)
+        catch (SmtpException exception)
         {
-            // Единый ответ не раскрывает, заведена ли учётная запись.
+            logger?.LogWarning("Password recovery SMTP delivery failed: {SmtpStatus}", exception.StatusCode);
         }
         return new(true, null);
     }

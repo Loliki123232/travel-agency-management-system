@@ -27,7 +27,7 @@ public class TripServiceTests
     private readonly HotelService _hotelService;
 
     private readonly DateTime _departureDate =
-        new(2027, 1, 10, 9, 0, 0, DateTimeKind.Utc);
+        DateTime.UtcNow.Date.AddDays(10).AddHours(9);
 
     public TripServiceTests()
     {
@@ -52,7 +52,8 @@ public class TripServiceTests
         _hotelService = new HotelService
         {
             Id = Guid.NewGuid(),
-            Name = "Breakfast",
+            Name = "Excursion",
+            Category = HotelServiceCategory.Excursion,
             Price = 25m
         };
 
@@ -378,7 +379,7 @@ public class TripServiceTests
     }
 
     [Fact]
-    public async Task BookingRequiresProfileButAllowsHotelInAnotherCity()
+    public async Task BookingRequiresProfileAndHotelInArrivalCity()
     {
         var request = CreateValidRequest();
         var phone = _customer.Phone;
@@ -388,7 +389,7 @@ public class TripServiceTests
         _customer.Phone = phone;
         _hotel.City = "Berlin";
         var result = await _tripService.CreateAsync(request, _ => false);
-        Assert.Equal("BOOKING_NOT_CONFIRMED", result.ErrorCode);
+        Assert.Equal("HOTEL_CITY_MISMATCH", result.ErrorCode);
         _tripRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Trip>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -555,5 +556,38 @@ public class TripServiceTests
         // Assert
         Assert.False(result.Success);
         Assert.Equal("TRIP_NOT_FOUND", result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task BookingsRequireAHotelInTheArrivalCity()
+    {
+        _hotel.City = "Владимир";
+        var result = await _tripService.CreateAsync(CreateValidRequest());
+        Assert.Equal("HOTEL_CITY_MISMATCH", result.ErrorCode);
+        _tripRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Trip>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task OvernightTripStartsAccommodationOnArrivalDate()
+    {
+        _transport.ArrivalDate = _transport.DepartureDate.AddDays(1);
+        Trip? saved = null;
+        _tripRepositoryMock.Setup(r => r.AddAsync(It.IsAny<Trip>(), It.IsAny<CancellationToken>()))
+            .Callback<Trip, CancellationToken>((trip, _) => saved = trip)
+            .Returns(Task.CompletedTask);
+        var result = await _tripService.CreateAsync(CreateValidRequest());
+        Assert.True(result.Success);
+        Assert.Equal(DateOnly.FromDateTime(_transport.ArrivalDate), saved?.CheckInDate);
+    }
+
+    [Fact]
+    public async Task DepartureThatAlreadyPassedTodayIsUnavailable()
+    {
+        _transport.DepartureDate = DateTime.UtcNow.AddSeconds(-1);
+        var request = CreateValidRequest();
+        request.DepartureDate = _transport.DepartureDate;
+        var result = await _tripService.CreateAsync(request);
+        Assert.Equal(request.DepartureDate.Date == DateTime.UtcNow.Date ? "TRANSPORT_UNAVAILABLE" : "INVALID_DEPARTURE_DATE", result.ErrorCode);
+        _tripRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Trip>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

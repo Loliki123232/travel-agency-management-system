@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.EntityFrameworkCore;
 using TravelAgencyManagementSystem.Data.Context;
 using TravelAgencyManagementSystem.Domain.Entities;
@@ -12,12 +12,7 @@ public static class HotelDataSeeder
         TourDbContext context,
         CancellationToken cancellationToken = default)
     {
-        // Если отели уже есть, повторно данные не добавляем.
-        if (await context.Hotels.AnyAsync(cancellationToken))
-        {
-            return;
-        }
-
+        var cities = await context.Hotels.Select(hotel => hotel.City).ToListAsync(cancellationToken);
         var hotels = new List<Hotel>
         {
             new()
@@ -191,9 +186,16 @@ public static class HotelDataSeeder
             }
         };
 
-        await context.Hotels.AddRangeAsync(
-            hotels,
-            cancellationToken);
+        hotels.AddRange(new[] { "Краснодар", "Новороссийск", "Кронштадт" }.Select(city => new Hotel
+        {
+            Id = Guid.NewGuid(), Name = $"Гостиница «{city}»", City = city,
+            Category = HotelCategory.ThreeStars, BasePricePerNight = 4200
+        }));
+
+        foreach (var hotel in hotels.Where(hotel => !cities.Contains(hotel.City, StringComparer.OrdinalIgnoreCase)))
+        {
+            context.Hotels.Add(hotel);
+        }
 
         await context.SaveChangesAsync(cancellationToken);
     }

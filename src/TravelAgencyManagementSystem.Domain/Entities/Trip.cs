@@ -1,4 +1,5 @@
-﻿
+
+using System.ComponentModel.DataAnnotations.Schema;
 using TravelAgencyManagementSystem.Domain.Enums;
 
 namespace TravelAgencyManagementSystem.Domain.Entities;
@@ -34,9 +35,14 @@ public class Trip
 
     public DateTime DepartureDate { get; set; }
 
+    public DateOnly? CheckInDate { get; set; }
+
     public int Nights { get; set; }
 
     public ICollection<TripStatusChange> History { get; set; } = new List<TripStatusChange>();
+
+    [NotMapped]
+    public DateTime? PaidAtUtc { get; set; }
 
     public TripStatus Status { get; set; }
 }

@@ -13,4 +13,6 @@ public class HotelService
     public HotelServiceCategory Category { get; set; }
 
     public decimal Price { get; set; }
+
+    public decimal CalculatePrice(int nights) => Category == HotelServiceCategory.Meal ? Price * nights : Price;
 }

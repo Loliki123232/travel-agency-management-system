@@ -39,6 +39,17 @@ public class TripService : ITripService
         CancellationToken cancellationToken = default) =>
         CreateAsync(request, _ => true, cancellationToken);
 
+    public async Task<TripQuoteResult> QuoteAsync(CreateTripRequest request, CancellationToken cancellationToken = default)
+    {
+        TripPriceQuote? price = null;
+        var result = await CreateAsync(request, quote =>
+        {
+            price = quote;
+            return false;
+        }, cancellationToken);
+        return new TripQuoteResult(price, price is null ? result.ErrorCode : null);
+    }
+
     public async Task<OperationResult> CreateAsync(CreateTripRequest request,
         Func<TripPriceQuote, bool> confirmQuote, CancellationToken cancellationToken = default)
     {
@@ -137,6 +148,9 @@ public class TripService : ITripService
         if (hotel is null)
             return new OperationResult(false, "HOTEL_NOT_FOUND");
 
+        if (!string.Equals(hotel.City?.Trim(), transport.ArrivalCity.Trim(), StringComparison.OrdinalIgnoreCase))
+            return new(false, "HOTEL_CITY_MISMATCH");
+
         // 7. Проверяем выбранные услуги отеля.
 
         var requestedServiceIds = request.SelectedServiceIds;
@@ -186,7 +200,7 @@ public class TripService : ITripService
             request.Nights,
             selectedServices);
 
-        var servicesPrice = selectedServices.Sum(service => service.Price);
+        var servicesPrice = selectedServices.Sum(service => service.CalculatePrice(request.Nights));
         var quote = new TripPriceQuote(request.Nights, transportPrice, hotelPrice - servicesPrice, servicesPrice,
             IsTransportDistanceEstimated: transport.RouteDistanceKm is null && !useRoadNetwork);
         if (!confirmQuote(quote))
@@ -211,6 +225,7 @@ public class TripService : ITripService
             TotalPrice = quote.Total,
 
             DepartureDate = transport.DepartureDate,
+            CheckInDate = DateOnly.FromDateTime(transport.ArrivalDate),
             Nights = request.Nights,
 
             Status = TripStatus.Draft,
@@ -220,7 +235,7 @@ public class TripService : ITripService
                 {
                     TripId = Guid.Empty,
                     HotelServiceId = service.Id,
-                    PriceAtBooking = service.Price
+                    PriceAtBooking = service.CalculatePrice(request.Nights)
                 })
                 .ToList()
         };

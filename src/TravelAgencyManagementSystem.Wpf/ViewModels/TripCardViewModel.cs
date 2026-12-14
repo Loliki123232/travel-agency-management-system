@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Domain.Enums;
 
@@ -22,7 +22,8 @@ public sealed class TripCardViewModel
         };
         HotelName = trip.Hotel?.Name ?? "Отель";
         DepartureDate = trip.DepartureDate.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
-        ReturnDate = trip.DepartureDate.Date.AddDays(trip.Nights).ToString("dd.MM.yyyy");
+        var checkIn = trip.CheckInDate ?? DateOnly.FromDateTime(trip.DepartureDate);
+        ReturnDate = checkIn.AddDays(trip.Nights).ToString("dd.MM.yyyy");
         Nights = trip.Nights;
         TransportPrice = trip.TransportPrice.ToString("N2", CultureInfo.CurrentCulture) + " ₽";
         var services = trip.SelectedServices.Sum(item => item.PriceAtBooking);
@@ -45,12 +46,8 @@ public sealed class TripCardViewModel
             TripStatus.Cancelled => "Отменена",
             _ => trip.Status.ToString()
         };
-        if (trip.Status == TripStatus.Paid &&
-            trip.History.Where(change => change.Status == TripStatus.Paid)
-                .OrderByDescending(change => change.Id).FirstOrDefault() is { } payment)
-        {
-            PaidAtText = $"Оплата подтверждена {payment.ChangedAtUtc.ToLocalTime():dd.MM.yyyy HH:mm}";
-        }
+        if (trip.PaidAtUtc is { } paidAtUtc)
+            PaidAtText = $"Оплата подтверждена {paidAtUtc.ToLocalTime():dd.MM.yyyy HH:mm}";
         CanCancel = TripStatusRules.CanTransition(trip.Status, TripStatus.Cancelled);
         CanPay = trip.Status == TripStatus.Confirmed;
     }

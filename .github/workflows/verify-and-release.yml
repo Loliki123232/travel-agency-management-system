@@ -1,0 +1,97 @@
+name: Verify and package
+on:
+  push:
+    branches:
+      - main
+      - fix/project-issues
+      - release/windows-v2.0.0
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.100
+      - run: dotnet test tests/TravelAgencyManagementSystem.UnitTests -c Release --logger "trx;LogFileName=unit.trx" --results-directory TestResults
+      - run: dotnet test tests/TravelAgencyManagementSystem.IntegrationTests -c Release --logger "trx;LogFileName=integration.trx" --results-directory TestResults
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: TestResults/*.trx
+
+  deployment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash scripts/verify-deployment.sh
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.100
+      - run: dotnet build TravelAgencyManagementSystem.sln -c Release
+      - name: Create and inspect Windows package
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'travel-agency-windows'
+          $ResultsFolder = Join-Path $env:GITHUB_WORKSPACE 'WindowsPackage'
+          New-Item -ItemType Directory -Force -Path $ResultsFolder | Out-Null
+          dotnet publish src/TravelAgencyManagementSystem.Wpf -c Release -r win-x64 --self-contained true -o "$package/app"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet publish src/TravelAgencyManagementSystem.Api -c Release -p:UseAppHost=false -o "$package/server"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($file in 'Start-Stack.ps1', 'docker-compose.yml', '.env.example') {
+            Copy-Item -LiteralPath $file -Destination $package
+          }
+          foreach ($file in 'Start.cmd', 'Start.ps1', 'README.txt', 'Dockerfile', '.dockerignore') {
+            Copy-Item -LiteralPath (Join-Path 'scripts/windows-release' $file) -Destination $package
+          }
+          foreach ($file in 'app/TravelAgencyManagementSystem.Wpf.exe', 'app/coreclr.dll', 'server/TravelAgencyManagementSystem.Api.dll') {
+            if (!(Test-Path -LiteralPath (Join-Path $package $file))) { throw "Missing $file" }
+          }
+          if (Get-ChildItem "$package/app" -Filter '*Npgsql*') { throw 'PostgreSQL provider is present in the client.' }
+          $zip = 'TravelAgencyManagementSystem-v2.0.0-win-x64.zip'
+          Compress-Archive -Path "$package/*" -DestinationPath "$ResultsFolder/$zip"
+          $hash = (Get-FileHash -LiteralPath "$ResultsFolder/$zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $zip" | Set-Content -Encoding ascii "$ResultsFolder/$zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x64
+          path: WindowsPackage/*
+
+  publish:
+    if: github.ref == 'refs/heads/release/windows-v2.0.0'
+    needs: [tests, deployment, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-x64
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > release-notes.txt <<'EOF'
+          Настольный клиент работает через ASP.NET Core API. Docker Compose запускает API и PostgreSQL.
+          Добавлены проверка города и дат бронирования, тарифы за ночь для питания и обновление демонстрационного каталога.
+
+          Для Windows x64 распакуйте ZIP, запустите Docker Desktop и откройте Start.cmd. При обновлении перенесите существующий .env в новую папку до первого запуска. Том проекта travel-agency-release с прежними данными используется повторно.
+          EOF
+          gh release create v2.0.0 TravelAgencyManagementSystem-v2.0.0-win-x64.zip* \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --notes-file release-notes.txt \
+            --title "Travel Agency Management System v2.0.0"

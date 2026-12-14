@@ -2,11 +2,9 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.DependencyInjection;
 using TravelAgencyManagementSystem.Domain;
 using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Domain.Enums;
-using TravelAgencyManagementSystem.Services.Interfaces.Repositories;
 
 namespace TravelAgencyManagementSystem.Wpf.ViewModels;
 
@@ -69,14 +67,14 @@ public partial class MainViewModel
             !InputValidation.IsCity(AdminDepartureCity) || !InputValidation.IsCity(AdminArrivalCity) ||
             string.Equals(AdminDepartureCity.Trim(), AdminArrivalCity.Trim(), StringComparison.CurrentCultureIgnoreCase) ||
             !TryParseTransportTime(AdminDepartureTime, out var departure) ||
-            !TryParseTransportTime(AdminArrivalTime, out var arrival) || arrival <= departure ||
+            !TryParseTransportTime(AdminArrivalTime, out var arrival) || departure <= DateTime.UtcNow || arrival <= departure ||
             !InputValidation.TryMoney(AdminTransportRate, allowZero: false, out var rate))
         {
             AdminMessage = "Укажите разные города, корректное время рейса и положительную цену за километр.";
             return;
         }
 
-        await EditTransportAsync(async repository =>
+        await EditTransportAsync(async () =>
         {
             var transport = new Transport
             {
@@ -90,9 +88,9 @@ public partial class MainViewModel
                 RouteDistanceKm = distance
             };
             if (selected is null)
-                await repository.AddAsync(transport);
+                await _api.AddTransportAsync(transport);
             else
-                await repository.UpdateAsync(transport);
+                await _api.UpdateTransportAsync(transport);
         }, "Рейс сохранён.", "Не удалось сохранить рейс.");
     }
 
@@ -108,25 +106,22 @@ public partial class MainViewModel
             System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes)
             return;
 
-        await EditTransportAsync(repository => repository.DeleteAsync(selected.Id),
+        await EditTransportAsync(() => _api.DeleteTransportAsync(selected.Id),
             "Рейс удалён.", "Не удалось удалить рейс. Возможно, он используется в бронированиях.");
     }
 
-    private async Task EditTransportAsync(Func<ITransportRepository, Task> edit, string success, string failure)
+    private async Task EditTransportAsync(Func<Task> edit, string success, string failure)
     {
         if (CurrentClient is not { IsAdmin: true } actor) return;
-        using var scope = _scopeFactory.CreateScope();
         try
         {
-            var customers = scope.ServiceProvider.GetRequiredService<IClientRepository>();
-            if ((await customers.GetByIdAsync(actor.Id))?.IsAdmin != true || CurrentClient?.Id != actor.Id)
+            if ((await _api.GetClientAsync(actor.Id))?.IsAdmin != true || CurrentClient?.Id != actor.Id)
             {
                 AdminMessage = "Доступ разрешён только администраторам.";
                 return;
             }
 
-            var repository = scope.ServiceProvider.GetRequiredService<ITransportRepository>();
-            await edit(repository);
+            await edit();
             Transports.Clear();
             SelectedTransport = null;
             OnPropertyChanged(nameof(VisibleTransports));

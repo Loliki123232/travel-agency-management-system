@@ -1,4 +1,4 @@
-﻿
+
 using System.ComponentModel;
 using System.IO;
 using System.Text;
@@ -7,7 +7,6 @@ using System.Xml.Linq;
 using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
-using TravelAgencyManagementSystem.Services.Services;
 using TravelAgencyManagementSystem.Wpf.ViewModels;
 
 namespace TravelAgencyManagementSystem.Wpf;
@@ -16,9 +15,9 @@ public partial class MainWindow : Window
 {
     private readonly System.Windows.Threading.DispatcherTimer _refresh = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly MainViewModel _viewModel;
-    private readonly PasswordResetService _passwordReset;
+    private readonly AgencyApiClient _passwordReset;
 
-    public MainWindow(MainViewModel viewModel, PasswordResetService passwordReset)
+    public MainWindow(MainViewModel viewModel, AgencyApiClient passwordReset)
     {
         InitializeComponent();
 

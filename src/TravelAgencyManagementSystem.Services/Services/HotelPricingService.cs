@@ -1,4 +1,4 @@
-﻿using TravelAgencyManagementSystem.Domain.Entities;
+using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Services.Interfaces;
 
 namespace TravelAgencyManagementSystem.Services.Services;
@@ -24,7 +24,7 @@ public class HotelPricingService : IHotelPricingService
             hotel.BasePricePerNight * nights;
 
         decimal additionalServicesPrice =
-            selectedServices.Sum(service => service.Price);
+            selectedServices.Sum(service => service.CalculatePrice(nights));
 
         return accommodationPrice + additionalServicesPrice;
     }

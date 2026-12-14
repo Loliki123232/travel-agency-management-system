@@ -1,4 +1,5 @@
-﻿
+using System.Collections.Concurrent;
+using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
@@ -17,9 +18,14 @@ public class DistanceService : IDistanceService
 
     private readonly IHttpClientFactory _httpClientFactory;
 
-    public DistanceService(IHttpClientFactory httpClientFactory)
+    private readonly ILogger<DistanceService>? _logger;
+    private readonly ConcurrentDictionary<string, CacheEntry<(double Latitude, double Longitude)>> _coordinates = new();
+    private readonly ConcurrentDictionary<(string From, string To, bool Road), CacheEntry<CalculateDistanceResult>> _distances = new();
+
+    public DistanceService(IHttpClientFactory httpClientFactory, ILogger<DistanceService>? logger = null)
     {
         _httpClientFactory = httpClientFactory;
+        _logger = logger;
     }
 
     public async Task<CalculateDistanceResult> GetDistanceKmAsync(
@@ -42,10 +48,14 @@ public class DistanceService : IDistanceService
             return Failure("SAME_CITY");
         }
 
+        var key = (request.FromCity.Trim().ToUpperInvariant(), request.ToCity.Trim().ToUpperInvariant(), request.UseRoadNetwork);
+        if (TryRead(_distances, key, out var cached))
+            return cached;
+
         try
         {
             var fromCoordinates = await GetCoordinatesAsync(
-                request.FromCity,
+                request.FromCity.Trim(),
                 cancellationToken);
 
             if (fromCoordinates is null)
@@ -54,7 +64,7 @@ public class DistanceService : IDistanceService
             }
 
             var toCoordinates = await GetCoordinatesAsync(
-                request.ToCity,
+                request.ToCity.Trim(),
                 cancellationToken);
 
             if (toCoordinates is null)
@@ -62,13 +72,12 @@ public class DistanceService : IDistanceService
                 return Failure("TO_CITY_NOT_FOUND");
             }
 
-            if (!request.UseRoadNetwork)
-                return new CalculateDistanceResult(true, DirectDistanceKm(fromCoordinates.Value, toCoordinates.Value), null);
-
-            return await GetRouteDistanceAsync(
-                fromCoordinates.Value,
-                toCoordinates.Value,
-                cancellationToken);
+            var result = request.UseRoadNetwork
+                ? await GetRouteDistanceAsync(fromCoordinates.Value, toCoordinates.Value, cancellationToken)
+                : new CalculateDistanceResult(true, DirectDistanceKm(fromCoordinates.Value, toCoordinates.Value), null);
+            if (result.Success)
+                Store(_distances, key, result);
+            return result;
         }
         catch (OperationCanceledException)
             when (cancellationToken.IsCancellationRequested)
@@ -77,15 +86,15 @@ public class DistanceService : IDistanceService
         }
         catch (OperationCanceledException)
         {
-            return Failure("REQUEST_TIMEOUT");
+            return ExternalFailure("REQUEST_TIMEOUT");
         }
         catch (HttpRequestException)
         {
-            return Failure("EXTERNAL_SERVICE_UNAVAILABLE");
+            return ExternalFailure("EXTERNAL_SERVICE_UNAVAILABLE");
         }
         catch (JsonException)
         {
-            return Failure("INVALID_EXTERNAL_RESPONSE");
+            return ExternalFailure("INVALID_EXTERNAL_RESPONSE");
         }
     }
 
@@ -93,10 +102,15 @@ public class DistanceService : IDistanceService
         string city,
         CancellationToken cancellationToken)
     {
+        var key = city.ToUpperInvariant();
+        if (TryRead(_coordinates, key, out var cached))
+            return cached;
         await GeocodingLock.WaitAsync(cancellationToken);
 
         try
         {
+            if (TryRead(_coordinates, key, out cached))
+                return cached;
             var elapsed = DateTimeOffset.UtcNow - _lastGeocodingRequest;
             var remainingDelay = TimeSpan.FromSeconds(1) - elapsed;
 
@@ -117,11 +131,10 @@ public class DistanceService : IDistanceService
 
             timeoutCts.CancelAfter(TimeSpan.FromSeconds(15));
 
+            _lastGeocodingRequest = DateTimeOffset.UtcNow;
             using var response = await client.GetAsync(
                 url,
                 timeoutCts.Token);
-
-            _lastGeocodingRequest = DateTimeOffset.UtcNow;
 
             response.EnsureSuccessStatusCode();
 
@@ -134,22 +147,18 @@ public class DistanceService : IDistanceService
 
             var results = document.RootElement;
 
-            if (results.ValueKind != JsonValueKind.Array ||
-                results.GetArrayLength() == 0)
-            {
+            if (results.ValueKind != JsonValueKind.Array)
+                throw new JsonException();
+            if (results.GetArrayLength() == 0)
                 return null;
-            }
 
             var firstResult = results[0];
+            if (firstResult.ValueKind != JsonValueKind.Object ||
+                !TryCoordinate(firstResult, "lat", 90, out var latitude) ||
+                !TryCoordinate(firstResult, "lon", 180, out var longitude))
+                throw new JsonException();
 
-            var latitude = double.Parse(
-                firstResult.GetProperty("lat").GetString()!,
-                CultureInfo.InvariantCulture);
-
-            var longitude = double.Parse(
-                firstResult.GetProperty("lon").GetString()!,
-                CultureInfo.InvariantCulture);
-
+            Store(_coordinates, key, (latitude, longitude));
             return (latitude, longitude);
         }
         finally
@@ -200,26 +209,61 @@ public class DistanceService : IDistanceService
 
         var root = document.RootElement;
 
-        if (!root.TryGetProperty("code", out var code) ||
-            code.GetString() != "Ok")
-        {
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("code", out var code) ||
+            code.ValueKind != JsonValueKind.String)
+            throw new JsonException();
+        if (code.GetString() != "Ok")
             return Failure("ROUTE_NOT_FOUND");
-        }
-
-        if (!root.TryGetProperty("routes", out var routes) ||
-            routes.GetArrayLength() == 0)
-        {
+        if (!root.TryGetProperty("routes", out var routes) || routes.ValueKind != JsonValueKind.Array)
+            throw new JsonException();
+        if (routes.GetArrayLength() == 0)
             return Failure("ROUTE_NOT_FOUND");
-        }
-
-        var distanceMeters = routes[0]
-            .GetProperty("distance")
-            .GetDouble();
+        if (routes[0].ValueKind != JsonValueKind.Object ||
+            !routes[0].TryGetProperty("distance", out var distance) || distance.ValueKind != JsonValueKind.Number ||
+            !distance.TryGetDouble(out var distanceMeters) || !double.IsFinite(distanceMeters) || distanceMeters <= 0)
+            throw new JsonException();
 
         return new CalculateDistanceResult(
             Success: true,
             DistanceKm: distanceMeters / 1000.0,
             ErrorCode: null);
+    }
+
+    private static bool TryCoordinate(JsonElement item, string name, int maximum, out double value)
+    {
+        value = 0;
+        return item.TryGetProperty(name, out var element) && element.ValueKind == JsonValueKind.String &&
+            double.TryParse(element.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+            double.IsFinite(value) && Math.Abs(value) <= maximum;
+    }
+
+    private CalculateDistanceResult ExternalFailure(string code)
+    {
+        _logger?.LogWarning("Distance calculation failed: {ErrorCode}", code);
+        return Failure(code);
+    }
+
+    private sealed record CacheEntry<T>(T Value, DateTimeOffset ExpiresAt);
+
+    private static bool TryRead<TKey, T>(ConcurrentDictionary<TKey, CacheEntry<T>> cache, TKey key, out T value)
+        where TKey : notnull
+    {
+        if (cache.TryGetValue(key, out var entry) && entry.ExpiresAt > DateTimeOffset.UtcNow)
+        {
+            value = entry.Value;
+            return true;
+        }
+
+        value = default!;
+        return false;
+    }
+
+    private static void Store<TKey, T>(ConcurrentDictionary<TKey, CacheEntry<T>> cache, TKey key, T value)
+        where TKey : notnull
+    {
+        if (cache.Count >= 1024)
+            cache.Clear();
+        cache[key] = new CacheEntry<T>(value, DateTimeOffset.UtcNow.AddHours(24));
     }
 
     private static double DirectDistanceKm(

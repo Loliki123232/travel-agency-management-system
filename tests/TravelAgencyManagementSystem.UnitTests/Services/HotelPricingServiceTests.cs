@@ -1,4 +1,5 @@
-﻿using TravelAgencyManagementSystem.Domain.Entities;
+using TravelAgencyManagementSystem.Domain.Entities;
+using TravelAgencyManagementSystem.Domain.Enums;
 using TravelAgencyManagementSystem.Services.Services;
 using Xunit;
 
@@ -19,8 +20,8 @@ public class HotelPricingServiceTests
 
         var selectedServices = new List<HotelService>
         {
-            new() { Price = 1000 },
-            new() { Price = 1500 }
+            new() { Category = HotelServiceCategory.Meal, Price = 1000 },
+            new() { Category = HotelServiceCategory.Excursion, Price = 1500 }
         };
 
         // Act
@@ -30,7 +31,7 @@ public class HotelPricingServiceTests
             selectedServices);
 
         // Assert
-        Assert.Equal(27500m, result);
+        Assert.Equal(31500m, result);
     }
 
     [Fact]

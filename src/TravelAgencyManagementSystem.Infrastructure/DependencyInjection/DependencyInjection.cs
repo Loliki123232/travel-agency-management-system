@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.Extensions.DependencyInjection;
 using TravelAgencyManagementSystem.Infrastructure.Services;
 using TravelAgencyManagementSystem.Services.Interfaces;
@@ -22,7 +22,7 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(15);
         });
 
-        services.AddScoped<IDistanceService, DistanceService>();
+        services.AddSingleton<IDistanceService, DistanceService>();
         services.AddSingleton<IPasswordResetEmail, SmtpPasswordResetEmail>();
 
         return services;

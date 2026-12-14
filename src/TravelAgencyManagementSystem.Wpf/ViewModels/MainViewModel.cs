@@ -1,48 +1,23 @@
 
 using System.Collections.ObjectModel;
-using Microsoft.Extensions.DependencyInjection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using TravelAgencyManagementSystem.Contracts.DTOs;
 using TravelAgencyManagementSystem.Domain;
 using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Domain.Enums;
-using TravelAgencyManagementSystem.Services.Interfaces;
-using TravelAgencyManagementSystem.Services.Interfaces.Repositories;
 
 namespace TravelAgencyManagementSystem.Wpf.ViewModels;
 
 public partial class MainViewModel : ObservableObject
 {
-    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly AgencyApiClient _api;
     private long _adminTripsVersion;
     private long _clientTripsVersion;
-    private readonly IAuthService _authService;
-    private readonly IHotelRepository _hotelRepository;
-    private readonly ITransportRepository _transportRepository;
-    private readonly ITripService _tripService;
-    private readonly ITripRepository _tripRepository;
-    private readonly IClientRepository _clientRepository;
-    private readonly IPaymentMethodRepository _paymentMethodRepository;
 
-    public MainViewModel(
-        IServiceScopeFactory scopeFactory,
-        IAuthService authService,
-        IHotelRepository hotelRepository,
-        ITransportRepository transportRepository,
-        ITripService tripService,
-        ITripRepository tripRepository,
-        IClientRepository clientRepository,
-        IPaymentMethodRepository paymentMethodRepository)
+    public MainViewModel(AgencyApiClient api)
     {
-        _scopeFactory = scopeFactory;
-        _authService = authService;
-        _hotelRepository = hotelRepository;
-        _transportRepository = transportRepository;
-        _tripService = tripService;
-        _tripRepository = tripRepository;
-        _clientRepository = clientRepository;
-        _paymentMethodRepository = paymentMethodRepository;
+        _api = api;
         AdminClients.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(VisibleAdminClients));
@@ -143,6 +118,7 @@ public partial class MainViewModel : ObservableObject
             return Hotels.Where(hotel =>
                 (HotelStarFilter <= 0 || hotel.Stars == HotelStarFilter + 2) &&
                 MatchesCatalogFilter(hotel.City, HotelCityFilter) &&
+                (SelectedTransport is null || SameCity(hotel.City, SelectedTransport.ArrivalCity)) &&
                 (string.IsNullOrWhiteSpace(HotelServiceFilter) ||
                     hotel.ServiceDetails.Any(service => MatchesCatalogFilter(service.Name, HotelServiceFilter))) &&
                 hotel.NightlyRate <= maxPrice);
@@ -182,6 +158,8 @@ public partial class MainViewModel : ObservableObject
     private DateTime? _departureDayFilter;
 
     public IEnumerable<TransportCardViewModel> VisibleTransports => Transports.Where(transport =>
+        transport.DepartureDate > DateTime.UtcNow &&
+        (SelectedHotel is null || SameCity(SelectedHotel.City, transport.ArrivalCity)) &&
         (TransportTypeFilter <= 0 || (int)transport.Type == TransportTypeFilter - 1) &&
         MatchesCatalogFilter(transport.DepartureCity, TransportDepartureCityFilter) &&
         MatchesCatalogFilter(transport.ArrivalCity, TransportArrivalCityFilter) &&
@@ -346,8 +324,15 @@ public partial class MainViewModel : ObservableObject
         IsError = false;
     }
 
+    private static bool SameCity(string? first, string? second) =>
+        !string.IsNullOrWhiteSpace(first) &&
+        string.Equals(first.Trim(), second?.Trim(), StringComparison.OrdinalIgnoreCase);
+
     partial void OnSelectedHotelChanged(HotelCardViewModel? value)
     {
+        if (value is not null && SelectedTransport is not null && !SameCity(value.City, SelectedTransport.ArrivalCity))
+            SelectedTransport = null;
+        OnPropertyChanged(nameof(VisibleTransports));
         foreach (var hotel in Hotels)
         {
             hotel.IsSelected = hotel == value;
@@ -356,19 +341,22 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedTransportChanged(TransportCardViewModel? value)
     {
+        if (value is not null && SelectedHotel is not null && !SameCity(SelectedHotel.City, value.ArrivalCity))
+            SelectedHotel = null;
+        OnPropertyChanged(nameof(VisibleHotels));
         foreach (var transport in Transports)
         {
             transport.IsSelected = transport == value;
         }
 
         if (value is not null)
-            ReturnDate = value.DepartureDate.Date.AddDays(Math.Max(1, Nights));
+            ReturnDate = value.ArrivalDate.Date.AddDays(Math.Clamp(Nights, 1, 60));
     }
 
     partial void OnNightsChanged(int value)
     {
         if (SelectedTransport is not null && value > 0)
-            ReturnDate = SelectedTransport.DepartureDate.Date.AddDays(value);
+            ReturnDate = SelectedTransport.ArrivalDate.Date.AddDays(value);
     }
 
     partial void OnReturnDateChanged(DateTime? value)
@@ -376,14 +364,14 @@ public partial class MainViewModel : ObservableObject
         if (SelectedTransport is null || value is null)
             return;
 
-        var departure = SelectedTransport.DepartureDate.Date;
-        if (value.Value.Date <= departure)
+        var arrival = SelectedTransport.ArrivalDate.Date;
+        if (value.Value.Date <= arrival)
         {
-            ReturnDate = departure.AddDays(1);
+            ReturnDate = arrival.AddDays(1);
             return;
         }
 
-        Nights = (value.Value.Date - departure).Days;
+        Nights = (value.Value.Date - arrival).Days;
     }
 
     // Переключение режима авторизации
@@ -479,7 +467,7 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var hotels = await _hotelRepository.GetAllAsync();
+            var hotels = await _api.GetHotelsAsync();
 
             Hotels.Clear();
 
@@ -496,7 +484,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception)
         {
             HotelCatalogMessage =
-                "Не удалось загрузить отели. Проверьте подключение к базе данных.";
+                "Не удалось загрузить отели. Проверьте подключение к серверу.";
         }
         finally
         {
@@ -518,7 +506,7 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var transports = await _transportRepository.FindAsync();
+            var transports = await _api.GetTransportsAsync();
 
             Transports.Clear();
 
@@ -535,7 +523,7 @@ public partial class MainViewModel : ObservableObject
         catch (Exception)
         {
             TransportCatalogMessage =
-                "Не удалось загрузить транспорт. Проверьте подключение к базе данных.";
+                "Не удалось загрузить транспорт. Проверьте подключение к серверу.";
         }
         finally
         {
@@ -552,15 +540,8 @@ public partial class MainViewModel : ObservableObject
         var clientTripsVersion = _clientTripsVersion;
         if (client is null || section is not ("Trips" or "Admin")) return;
 
-        using var scope = _scopeFactory.CreateScope();
-        var repository = scope.ServiceProvider.GetRequiredService<ITripRepository>();
-        if (section == "Admin")
-        {
-            if (!client.IsAdmin) return;
-            var customers = scope.ServiceProvider.GetRequiredService<IClientRepository>();
-            if ((await customers.GetByIdAsync(client.Id))?.IsAdmin != true) return;
-        }
-        var rows = section == "Admin" ? await repository.GetAllAsync() : await repository.GetByCustomerIdAsync(client.Id);
+        if (section == "Admin" && !client.IsAdmin) return;
+        var rows = await _api.GetTripsAsync(all: section == "Admin");
         if (CurrentClient != client || CurrentSection != section) return;
         var versions = rows.Select(t => (t.Id, t.Status, t.History.Count));
         if (section == "Admin")
@@ -588,7 +569,7 @@ public partial class MainViewModel : ObservableObject
         IsTripsLoading = true;
         try
         {
-            var trips = await _tripRepository.GetByCustomerIdAsync(CurrentClient.Id);
+            var trips = await _api.GetTripsAsync();
             _clientTripsVersion++;
             Trips.Clear();
             foreach (var trip in trips)
@@ -600,7 +581,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch
         {
-            SetTripMessage("Не удалось загрузить историю поездок. Проверьте подключение к PostgreSQL.", true);
+            SetTripMessage("Не удалось загрузить историю поездок. Проверьте подключение к серверу.", true);
         }
         finally
         {
@@ -613,7 +594,7 @@ public partial class MainViewModel : ObservableObject
         if (CurrentClient is null) return;
         try
         {
-            var methods = await _paymentMethodRepository.GetByCustomerIdAsync(CurrentClient.Id);
+            var methods = await _api.GetPaymentsAsync();
             PaymentMethods.Clear();
             foreach (var method in methods) PaymentMethods.Add(method);
             PaymentMessage = PaymentMethods.Count == 0 ? "Способы оплаты не добавлены." : string.Empty;
@@ -643,7 +624,7 @@ public partial class MainViewModel : ObservableObject
         }
         try
         {
-            await _paymentMethodRepository.AddAsync(new PaymentMethod
+            await _api.AddPaymentAsync(new PaymentMethod
             {
                 CustomerId = CurrentClient.Id,
                 CardHolder = PaymentCardHolder.Trim(),
@@ -665,7 +646,7 @@ public partial class MainViewModel : ObservableObject
         if (CurrentClient is null || method is null || method.CustomerId != CurrentClient.Id) return;
         try
         {
-            await _paymentMethodRepository.DeleteAsync(method.Id);
+            await _api.DeletePaymentAsync(method.Id);
             await LoadPaymentMethodsAsync();
             PaymentMessage = "Способ оплаты удалён.";
         }
@@ -683,10 +664,10 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var clients = await _clientRepository.GetAllAsync();
-            var trips = await _tripRepository.GetAllAsync();
-            var hotels = await _hotelRepository.GetAllAsync();
-            var transports = await _transportRepository.FindAsync();
+            var clients = await _api.GetClientsAsync();
+            var trips = await _api.GetTripsAsync(all: true);
+            var hotels = await _api.GetHotelsAsync();
+            var transports = await _api.GetTransportsAsync(adminCatalog: true);
 
             AdminClients.Clear();
             foreach (var client in clients) AdminClients.Add(client);
@@ -701,7 +682,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch
         {
-            AdminMessage = "Не удалось загрузить данные. Проверьте подключение к PostgreSQL.";
+            AdminMessage = "Не удалось загрузить данные. Проверьте подключение к серверу.";
         }
     }
 
@@ -710,9 +691,7 @@ public partial class MainViewModel : ObservableObject
         if (CurrentClient is not { IsAdmin: true } actor) return false;
         try
         {
-            using var scope = _scopeFactory.CreateScope();
-            var clients = scope.ServiceProvider.GetRequiredService<IClientRepository>();
-            return (await clients.GetByIdAsync(actor.Id))?.IsAdmin == true && CurrentClient?.Id == actor.Id;
+            return (await _api.GetClientAsync(actor.Id))?.IsAdmin == true && CurrentClient?.Id == actor.Id;
         }
         catch (Exception)
         {
@@ -742,12 +721,12 @@ public partial class MainViewModel : ObservableObject
         }
         try
         {
-            var client = await _clientRepository.GetByIdAsync(SelectedAdminClient.Id);
+            var client = await _api.GetClientAsync(SelectedAdminClient.Id);
             if (client is null) { AdminMessage = "Клиент не найден."; return; }
             client.FirstName = AdminClientFirstName.Trim();
             client.LastName = AdminClientLastName.Trim();
             client.Phone = AdminClientPhone.Trim();
-            await _clientRepository.UpdateAsync(client);
+            await _api.UpdateClientAsync(client);
             await LoadAdminAsync();
             AdminMessage = "Данные клиента обновлены.";
         }
@@ -766,7 +745,7 @@ public partial class MainViewModel : ObservableObject
         }
         try
         {
-            await _clientRepository.DeleteAsync(customer.Id);
+            await _api.DeleteClientAsync(customer.Id);
             SelectedAdminClient = null;
             await LoadAdminAsync();
             AdminMessage = "Клиент удалён.";
@@ -790,7 +769,7 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var result = await _tripService.ChangeStatusAsync(trip.Id, actor.Id, TripStatus.Rejected, reason: reason);
+            var result = await _api.SetTripStatusAsync(trip.Id, TripStatus.Rejected, reason: reason);
             await LoadAdminAsync();
             AdminMessage = result.Success ? "Заказ отклонён." : "Не удалось отклонить заказ. Проверьте текущий статус.";
         }
@@ -811,9 +790,9 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var storedTrip = await _tripRepository.GetByIdAsync(trip.Id);
+            var storedTrip = await _api.GetTripAsync(trip.Id);
             if (storedTrip is null) { AdminMessage = "Поездка не найдена."; return; }
-            var result = await _tripService.ChangeStatusAsync(storedTrip.Id, CurrentClient.Id, TripStatus.Confirmed);
+            var result = await _api.SetTripStatusAsync(storedTrip.Id, TripStatus.Confirmed);
             if (!result.Success) { AdminMessage = $"Операция отклонена: {result.ErrorCode}"; await LoadAdminAsync(); return; }
             await LoadAdminAsync();
             AdminMessage = "Бронирование подтверждено.";
@@ -843,7 +822,7 @@ public partial class MainViewModel : ObservableObject
             };
             if (SelectedAdminHotel is null)
             {
-                await _hotelRepository.AddAsync(new Hotel
+                await _api.AddHotelAsync(new Hotel
                 {
                     Id = Guid.NewGuid(), Name = AdminHotelName.Trim(),
                     City = AdminHotelCity.Trim(), Address = AdminHotelAddress.Trim(),
@@ -853,7 +832,7 @@ public partial class MainViewModel : ObservableObject
             }
             else
             {
-                var hotel = await _hotelRepository.GetWithServicesAsync(SelectedAdminHotel.Id);
+                var hotel = await _api.GetHotelAsync(SelectedAdminHotel.Id);
                 if (hotel is null) { AdminMessage = "Отель не найден."; return; }
                 hotel.Name = AdminHotelName.Trim();
                 hotel.City = AdminHotelCity.Trim();
@@ -861,7 +840,7 @@ public partial class MainViewModel : ObservableObject
                 hotel.Description = AdminHotelDescription.Trim();
                 hotel.Category = category;
                 hotel.BasePricePerNight = price;
-                await _hotelRepository.UpdateAsync(hotel);
+                await _api.UpdateHotelAsync(hotel);
                 AdminMessage = "Данные отеля обновлены.";
             }
             SelectedAdminHotel = null;
@@ -913,7 +892,7 @@ public partial class MainViewModel : ObservableObject
         if (hotel is null || !await HasAdministratorAccessAsync()) return;
         try
         {
-            await _hotelRepository.DeleteAsync(hotel.Id);
+            await _api.DeleteHotelAsync(hotel.Id);
             Hotels.Clear();
             SelectedAdminHotel = null;
             await LoadAdminAsync();
@@ -968,7 +947,7 @@ public partial class MainViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var result = await _tripService.CreateAsync(request, quote =>
+            var result = await _api.CreateTripAsync(request, quote =>
                 CurrentClient?.Id == request.ClientId && System.Windows.MessageBox.Show(
                     System.Windows.Application.Current.MainWindow,
                     $"{request.FromCity} — {request.ToCity}\n" +
@@ -976,7 +955,7 @@ public partial class MainViewModel : ObservableObject
                     $"Транспорт: {quote.Transport:N2} ₽\nПроживание: {quote.Accommodation:N2} ₽\n" +
                     $"Дополнительные услуги: {quote.Services:N2} ₽\nИтого: {quote.Total:N2} ₽\n" +
                     (quote.IsTransportDistanceEstimated ? "\nРасстояние рассчитано по прямой.\n" : string.Empty) +
-                    "\nОформить заказ?",
+                    "\nТранспорт включён только в одну сторону. Оформить заказ?",
                     "Подтверждение брони", System.Windows.MessageBoxButton.YesNo,
                     System.Windows.MessageBoxImage.Question) == System.Windows.MessageBoxResult.Yes);
             if (result.ErrorCode == "BOOKING_NOT_CONFIRMED") return;
@@ -989,6 +968,8 @@ public partial class MainViewModel : ObservableObject
                     "PROFILE_INCOMPLETE" => "Перед бронированием заполните имя, фамилию, телефон и паспортные данные в профиле.",
                     "CLIENT_NOT_FOUND" => "Профиль клиента не найден.",
                     "TRANSPORT_NOT_FOUND" or "TRANSPORT_UNAVAILABLE" => "Выбранный транспорт больше недоступен.",
+                    "PRICE_CHANGED" => "Тариф изменился. Оформите поездку ещё раз и проверьте новую цену.",
+                    "HOTEL_CITY_MISMATCH" => "Выберите отель в городе прибытия рейса.",
                     "HOTEL_NOT_FOUND" => "Выбранный отель больше недоступен.",
                     "FROM_CITY_NOT_FOUND" => "Не удалось найти город отправления.",
                     "TO_CITY_NOT_FOUND" => "Не удалось найти город назначения.",
@@ -1005,7 +986,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch
         {
-            SetTripMessage("Ошибка оформления поездки. Проверьте подключение к базе данных и сервису маршрутов.", true);
+            SetTripMessage("Ошибка оформления поездки. Проверьте подключение к серверу и повторите попытку.", true);
         }
         finally
         {
@@ -1021,7 +1002,7 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var result = await _tripService.CancelAsync(trip.Id, CurrentClient.Id);
+            var result = await _api.SetTripStatusAsync(trip.Id, TripStatus.Cancelled);
             if (!result.Success)
             {
                 SetTripMessage(result.ErrorCode == "TRIP_CANNOT_BE_CANCELLED"
@@ -1035,7 +1016,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch
         {
-            SetTripMessage("Не удалось отменить поездку. Проверьте подключение к базе данных.", true);
+            SetTripMessage("Не удалось отменить поездку. Проверьте подключение к серверу.", true);
         }
     }
 
@@ -1047,7 +1028,7 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var trip = await _tripRepository.GetByIdAsync(tripCard.Id);
+            var trip = await _api.GetTripAsync(tripCard.Id);
             if (trip is null || trip.CustomerId != CurrentClient.Id)
             {
                 SetTripMessage("Бронирование не найдено.", true);
@@ -1061,7 +1042,7 @@ public partial class MainViewModel : ObservableObject
             }
 
             // Учебная имитация оплаты: банковский платёж не выполняется.
-            var result = await _tripService.ChangeStatusAsync(trip.Id, CurrentClient.Id, TripStatus.PaymentPending);
+            var result = await _api.SetTripStatusAsync(trip.Id, TripStatus.PaymentPending);
             if (!result.Success)
             {
                 SetTripMessage(result.ErrorCode == "PROFILE_INCOMPLETE"
@@ -1075,7 +1056,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch
         {
-            SetTripMessage("Не удалось обновить статус оплаты. Проверьте подключение к PostgreSQL.", true);
+            SetTripMessage("Не удалось обновить статус оплаты. Проверьте подключение к серверу.", true);
         }
     }
 
@@ -1104,8 +1085,8 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var result = reversePayment
-                ? await _tripService.ReversePaymentAsync(trip.Id, actor.Id)
-                : await _tripService.ChangeStatusAsync(trip.Id, actor.Id, TripStatus.Paid);
+                ? await _api.ReversePaymentAsync(trip.Id)
+                : await _api.SetTripStatusAsync(trip.Id, TripStatus.Paid);
             await LoadAdminAsync();
             AdminMessage = !result.Success
                 ? result.ErrorCode == "PROFILE_INCOMPLETE"
@@ -1117,7 +1098,7 @@ public partial class MainViewModel : ObservableObject
         }
         catch (Exception)
         {
-            AdminMessage = "Не удалось сохранить изменение оплаты. Проверьте подключение к базе.";
+            AdminMessage = "Не удалось сохранить изменение оплаты. Проверьте подключение к серверу.";
         }
     }
 
@@ -1145,14 +1126,14 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var storedTrip = await _tripRepository.GetByIdAsync(trip.Id);
+            var storedTrip = await _api.GetTripAsync(trip.Id);
             if (storedTrip is null)
             {
                 AdminMessage = "Бронирование не найдено.";
                 return;
             }
 
-            var result = await _tripService.ChangeStatusAsync(storedTrip.Id, actor.Id, TripStatus.Cancelled, reason: reason);
+            var result = await _api.SetTripStatusAsync(storedTrip.Id, TripStatus.Cancelled, reason: reason);
             if (!result.Success) { AdminMessage = $"Операция отклонена: {result.ErrorCode}"; await LoadAdminAsync(); return; }
             await LoadAdminAsync();
             AdminMessage = "Бронирование отменено.";
@@ -1170,7 +1151,7 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var result = await _authService.ChangePasswordAsync(client.Id, currentPassword, newPassword, confirmation);
+            var result = await _api.ChangePasswordAsync( currentPassword, newPassword, confirmation);
             if (result.Success)
                 ProfileMessage = "Пароль изменён.";
             return result;
@@ -1209,7 +1190,7 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var customer = await _clientRepository.GetByIdAsync(CurrentClient.Id);
+            var customer = await _api.GetClientAsync(CurrentClient.Id);
             if (customer is null)
             {
                 ProfileMessage = "Профиль не найден.";
@@ -1221,7 +1202,7 @@ public partial class MainViewModel : ObservableObject
             customer.MiddleName = ProfileMiddleName.Trim();
             customer.Phone = ProfilePhone.Trim();
             customer.PassportNumber = ProfilePassportNumber.Trim();
-            await _clientRepository.UpdateAsync(customer);
+            await _api.UpdateClientAsync(customer);
 
             CurrentClient = CurrentClient with
             {
@@ -1248,8 +1229,9 @@ public partial class MainViewModel : ObservableObject
     // Выход из аккаунта
 
     [RelayCommand]
-    private void Logout()
+    private async Task LogoutAsync()
     {
+        await _api.LogoutAsync();
         CurrentClient = null;
         SelectedHotel = null;
         SelectedTransport = null;
@@ -1314,7 +1296,7 @@ public partial class MainViewModel : ObservableObject
         {
             ShowError(
                 "Не удалось выполнить запрос. " +
-                "Проверьте подключение к базе данных.");
+                "Проверьте подключение к серверу.");
         }
         finally
         {
@@ -1324,7 +1306,7 @@ public partial class MainViewModel : ObservableObject
 
     private async Task LoginAsync()
     {
-        var result = await _authService.LoginAsync(
+        var result = await _api.LoginAsync(
             new LoginRequest(Email, Password));
 
         if (!result.Success || result.Client is null)
@@ -1356,7 +1338,7 @@ public partial class MainViewModel : ObservableObject
             ShowError("Пароли не совпадают.");
             return;
         }
-        var result = await _authService.RegisterAsync(
+        var result = await _api.RegisterAsync(
             new RegisterRequest(Email, Password));
 
         if (!result.Success)

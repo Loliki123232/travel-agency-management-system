@@ -156,6 +156,29 @@ public class DistanceServiceTests
             Assert.InRange(result.DistanceKm!.Value, 870, 885);
             Assert.Equal(2, factory.Requests.Count);
         }
+        var previousCalls = factory.Requests.Count;
+        var repeated = await service.GetDistanceKmAsync(new CalculateDistanceRequest(" berlin ", "PARIS", useRoadNetwork));
+        Assert.Equal(result, repeated);
+        Assert.Equal(previousCalls, factory.Requests.Count);
+    }
+
+    [Theory]
+    [InlineData("invalid", "INVALID_EXTERNAL_RESPONSE")]
+    [InlineData("unavailable", "EXTERNAL_SERVICE_UNAVAILABLE")]
+    [InlineData("timeout", "REQUEST_TIMEOUT")]
+    public async Task Classification_DoesNotCacheTransientFailure(string mode, string expected)
+    {
+        var factory = new FakeHttpClientFactory((_, _) => mode switch
+        {
+            "invalid" => Task.FromResult(JsonResponse("[{\"lat\":\"broken\"}]")),
+            "unavailable" => Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)),
+            _ => Task.FromException<HttpResponseMessage>(new TaskCanceledException())
+        });
+        var service = new DistanceService(factory);
+        var request = new CalculateDistanceRequest("Berlin", "Paris");
+        Assert.Equal(expected, (await service.GetDistanceKmAsync(request)).ErrorCode);
+        Assert.Equal(expected, (await service.GetDistanceKmAsync(request)).ErrorCode);
+        Assert.Equal(2, factory.Requests.Count);
     }
 
     private static HttpResponseMessage JsonResponse(string json)

@@ -1,11 +1,9 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Extensions.DependencyInjection;
 using TravelAgencyManagementSystem.Domain;
 using TravelAgencyManagementSystem.Domain.Entities;
 using TravelAgencyManagementSystem.Domain.Enums;
-using TravelAgencyManagementSystem.Services.Interfaces.Repositories;
 
 namespace TravelAgencyManagementSystem.Wpf.ViewModels;
 
@@ -59,7 +57,7 @@ public partial class MainViewModel
             Id = selected?.Id ?? Guid.NewGuid(), HotelId = hotel.Id, Name = AdminHotelServiceName.Trim(),
             Category = (HotelServiceCategory)AdminHotelServiceCategory, Price = price
         };
-        await EditHotelServiceAsync(hotel.Id, repository => repository.SaveServiceAsync(service, selected is null),
+        await EditHotelServiceAsync(hotel.Id, () => _api.SaveHotelServiceAsync(service, selected is null),
             "Услуга сохранена.", "Не удалось сохранить услугу.");
     }
 
@@ -71,19 +69,17 @@ public partial class MainViewModel
             $"Удалить услугу «{service.Name}»?", "Удаление услуги", System.Windows.MessageBoxButton.YesNo,
             System.Windows.MessageBoxImage.Question) != System.Windows.MessageBoxResult.Yes) return;
 
-        await EditHotelServiceAsync(hotel.Id, repository => repository.DeleteServiceAsync(hotel.Id, service.Id),
+        await EditHotelServiceAsync(hotel.Id, () => _api.DeleteHotelServiceAsync(hotel.Id, service.Id),
             "Услуга удалена.", "Не удалось удалить услугу. Возможно, она используется в бронированиях.");
     }
 
-    private async Task EditHotelServiceAsync(Guid hotelId, Func<IHotelRepository, Task> edit, string success, string failure)
+    private async Task EditHotelServiceAsync(Guid hotelId, Func<Task> edit, string success, string failure)
     {
         if (CurrentClient is not { IsAdmin: true } actor) return;
         try
         {
-            using var scope = _scopeFactory.CreateScope();
-            var clients = scope.ServiceProvider.GetRequiredService<IClientRepository>();
-            if ((await clients.GetByIdAsync(actor.Id))?.IsAdmin != true || CurrentClient?.Id != actor.Id) return;
-            await edit(scope.ServiceProvider.GetRequiredService<IHotelRepository>());
+            if ((await _api.GetClientAsync(actor.Id))?.IsAdmin != true || CurrentClient?.Id != actor.Id) return;
+            await edit();
             Hotels.Clear();
             if (SelectedHotel?.Id == hotelId) SelectedHotel = null;
             await LoadAdminAsync();

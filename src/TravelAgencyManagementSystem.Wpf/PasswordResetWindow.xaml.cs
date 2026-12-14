@@ -1,15 +1,14 @@
 using System.Windows;
-using TravelAgencyManagementSystem.Services.Services;
 
 namespace TravelAgencyManagementSystem.Wpf;
 
 public partial class PasswordResetWindow : Window
 {
-    private readonly PasswordResetService _service;
+    private readonly AgencyApiClient _service;
     private readonly CancellationTokenSource _lifetime = new();
     private DateTime _nextRequestAllowedUtc;
 
-    public PasswordResetWindow(PasswordResetService service, string email)
+    public PasswordResetWindow(AgencyApiClient service, string email)
     {
         _service = service;
         InitializeComponent();
@@ -29,7 +28,7 @@ public partial class PasswordResetWindow : Window
         ResetForm.IsEnabled = false;
         try
         {
-            var result = await _service.RequestAsync(EmailInput.Text, _lifetime.Token);
+            var result = await _service.RequestResetAsync(EmailInput.Text, _lifetime.Token);
             if (result.Success)
             {
                 _nextRequestAllowedUtc = DateTime.UtcNow.AddMinutes(1);
@@ -63,7 +62,7 @@ public partial class PasswordResetWindow : Window
         ResetForm.IsEnabled = false;
         try
         {
-            var result = await _service.ResetAsync(EmailInput.Text, CodeInput.Text.Trim(),
+            var result = await _service.ResetPasswordAsync(EmailInput.Text, CodeInput.Text.Trim(),
                 NewPassword.Password, Confirmation.Password, _lifetime.Token);
             if (result.Success)
             {

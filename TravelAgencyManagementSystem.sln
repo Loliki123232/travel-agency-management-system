@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TravelAgencyManagementSyste
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TravelAgencyManagementSystem.IntegrationTests", "tests\TravelAgencyManagementSystem.IntegrationTests\TravelAgencyManagementSystem.IntegrationTests.csproj", "{B6F50C49-E7A7-42AF-8397-BC392DC0CF08}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TravelAgencyManagementSystem.Api", "src\TravelAgencyManagementSystem.Api\TravelAgencyManagementSystem.Api.csproj", "{1375A19E-FED9-46D0-9D8F-7C1BE738A964}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -129,11 +131,24 @@ Global
 		{B6F50C49-E7A7-42AF-8397-BC392DC0CF08}.Release|x64.Build.0 = Release|Any CPU
 		{B6F50C49-E7A7-42AF-8397-BC392DC0CF08}.Release|x86.ActiveCfg = Release|Any CPU
 		{B6F50C49-E7A7-42AF-8397-BC392DC0CF08}.Release|x86.Build.0 = Release|Any CPU
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964}.Debug|x64.Build.0 = Debug|Any CPU
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964}.Debug|x86.Build.0 = Debug|Any CPU
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964}.Release|x64.ActiveCfg = Release|Any CPU
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964}.Release|x64.Build.0 = Release|Any CPU
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964}.Release|x86.ActiveCfg = Release|Any CPU
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
+		{1375A19E-FED9-46D0-9D8F-7C1BE738A964} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{A404BD90-8EF4-4B40-8D53-42BB38A58FFD} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{93EE8C37-D1C0-49A1-BF98-07E35932D535} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{5F715825-D6D9-41A6-ABF3-BACAB6079871} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
