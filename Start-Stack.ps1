@@ -6,7 +6,7 @@ Set-Location -LiteralPath $PSScriptRoot
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     throw 'Install Docker Desktop for Windows with Linux containers.'
 }
-docker info --format '{{.ServerVersion}}' 2>$null | Out-Null
+& { $ErrorActionPreference = 'Continue'; docker info --format '{{.ServerVersion}}' 2>$null | Out-Null }
 if ($LASTEXITCODE -ne 0) {
     throw 'Docker Engine is unavailable. Open Docker Desktop and wait for Engine running.'
 }
@@ -64,7 +64,7 @@ if ($LASTEXITCODE -ne 0) {
     throw 'PostgreSQL did not reach a ready state. Check docker compose logs postgres.'
 }
 
-$checkSql = 'PGPASSWORD="$POSTGRES_PASSWORD" psql -w -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atqc "SELECT 1"'
+$checkSql = 'export PGPASSWORD=$POSTGRES_PASSWORD; exec psql -w -h 127.0.0.1 -U $POSTGRES_USER -d $POSTGRES_DB -Atqc SELECT\ 1'
 $result = docker @composeArgs exec -T postgres sh -c $checkSql
 if ($LASTEXITCODE -ne 0 -or $result -ne '1') {
     throw 'PostgreSQL rejected the database or credentials in .env. Restore the settings used to create the existing volume.'
