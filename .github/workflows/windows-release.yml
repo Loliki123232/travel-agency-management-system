@@ -1,0 +1,67 @@
+name: Publish Windows v1.1.1
+on:
+  push:
+    branches:
+      - release/windows-v1.1.1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-windows-v1.1.1
+
+jobs:
+  verify-profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.100
+      - name: Run unit tests
+        run: dotnet test tests/TravelAgencyManagementSystem.UnitTests -c Release
+      - name: Verify profile persistence with PostgreSQL
+        run: dotnet test tests/TravelAgencyManagementSystem.IntegrationTests -c Release --filter FullyQualifiedName~ClientRepositoryIntegrationTests
+
+  publish:
+    needs: verify-profile
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.100
+      - name: Build and verify Windows ZIP
+        shell: pwsh
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'travel-agency-package'
+          $app = Join-Path $package 'app'
+          dotnet publish src/TravelAgencyManagementSystem.Wpf -c Release -r win-x64 --self-contained true -o $app
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($file in 'Start.cmd', 'Start.ps1', 'README.txt', 'docker-compose.yml', '.env.example') {
+            Copy-Item -LiteralPath (Join-Path 'scripts/windows-release' $file) -Destination $package
+          }
+          foreach ($file in 'TravelAgencyManagementSystem.Wpf.exe', 'hostfxr.dll', 'coreclr.dll') {
+            if (!(Test-Path -LiteralPath (Join-Path $app $file))) { throw "Missing $file" }
+          }
+          $zip = 'TravelAgencyManagementSystem-v1.1.1-win-x64.zip'
+          Compress-Archive -Path "$package/*" -DestinationPath $zip
+          $checksum = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$checksum  $zip" | Set-Content -Encoding ascii "$zip.sha256"
+      - name: Publish release and checksum
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = 'TravelAgencyManagementSystem-v1.1.1-win-x64.zip'
+          $notes = @'
+          Исправлено сохранение профиля после регистрации и входа без перезапуска приложения.
+
+          Для запуска распакуйте ZIP, откройте Docker Desktop и запустите Start.cmd. При обновлении перенесите существующий файл .env в новую папку до первого запуска, чтобы использовать прежнюю базу.
+          '@
+          gh release create v1.1.1 $zip "$zip.sha256" --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --latest --title 'Travel Agency Management System v1.1.1' --notes $notes
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
