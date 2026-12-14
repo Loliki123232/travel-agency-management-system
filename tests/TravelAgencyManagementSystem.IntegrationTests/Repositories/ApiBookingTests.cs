@@ -105,7 +105,7 @@ public sealed class ApiBookingTests
     private static async Task<T> PostAsync<T>(HttpClient client, string path, object payload)
     {
         using var response = await client.PostAsJsonAsync(path, payload);
-        response.EnsureSuccessStatusCode();
+        Assert.True(response.IsSuccessStatusCode, $"{path}: {(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
         return (await response.Content.ReadFromJsonAsync<T>())!;
     }
 
