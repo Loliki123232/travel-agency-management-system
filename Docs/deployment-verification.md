@@ -10,7 +10,7 @@
 | Сохранение после перезапуска | В сценарии CI повторный вход выполняется после пересоздания контейнеров с тем же томом. Интеграционный тест дополнительно перечитывает забронированную поездку и историю через новый процесс API. |
 | Установка на Windows | Инструкции ниже предназначены для проверки ZIP в новой среде Windows x64 с Docker Desktop. Для этого сценария необходим рабочий стол. |
 
-[Запуски проверок](https://github.com/Loliki123232/travel-agency-management-system/actions/workflows/verify-and-release.yml)
+Выпуск 2.0.0 опубликован после успешных заданий tests, deployment и windows. Скачанный архив проверен по опубликованной SHA-256. В архиве есть шаблон .env.example, запускающий сценарий, автономный WPF и серверная сборка. [Тесты и выпуск](https://github.com/Loliki123232/travel-agency-management-system/actions/runs/49385937465), [архив и SHA-256](https://github.com/Loliki123232/travel-agency-management-system/releases/tag/v2.0.0).
 
 ## Проверка с рабочим столом Windows
 

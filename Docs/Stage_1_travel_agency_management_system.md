@@ -7,7 +7,7 @@
 
 **МДК:** 02.02 «Инструментальные средства разработки программного обеспечения»
 **Стек:** C# / .NET 11, Git
-**Тип приложения:** Настольное WPF-приложение
+**Тип приложения:** Настольный клиент WPF и сервер ASP.NET Core
 
 ---
 
@@ -66,7 +66,7 @@ git checkout -b Docs/project-artifacts
 |---|---|
 | Регистрация и доступ | Регистрация создаёт клиента без прав администратора. Пароли хешируются BCrypt. При регистрации вводится подтверждение пароля |
 | Личный кабинет | Имя, фамилия, телефон и паспортные данные проходят проверку формата. Без корректного профиля оформление и оплата блокируются |
-| Каталоги и города | В каталоге отелей есть фильтры по звёздам, городу, цене и услуге. В каталоге транспорта — по типу, городам и дате. По уточнению заказчика отель и рейс выбираются независимо |
+| Каталоги и города | В каталоге отелей есть фильтры по звёздам, городу, цене и услуге. В каталоге транспорта — по типу, городам и дате. Клиентский выбор и проверка API связывают отель с городом прибытия |
 | Оплата и статусы | Клиент отправляет учебную оплату. Администратор подтверждает только отправленную оплату. Отменить можно подтверждённую оплату |
 | Восстановление пароля | Приложение отправляет одноразовый код через настроенный SMTP. При отсутствии настройки сообщает, что почта недоступна |
 | Защита и ограничения | Банковского шлюза и реальных списаний нет. Система проверяет формат контактов и паспорта без внешней проверки их подлинности |
@@ -98,7 +98,7 @@ git checkout -b Docs/project-artifacts
 | Поездки | `TripService`, `TripStatusRules`, `TripRepository`, сервисы расчёта стоимости |
 | Расстояния и внешние вызовы | `IDistanceService`, `DistanceService`, Nominatim и OSRM |
 
-Пароли хранятся в виде хешей BCrypt. Восстановление использует восьмизначный код с ограничением времени и числа попыток. Для операций с заказом сервис сверяет роль или владельца заказа. При просмотре карточек WPF периодически обновляет статусы из базы.
+Пароли хранятся в виде хешей BCrypt. Восстановление использует восьмизначный код с ограничением времени и числа попыток. Для операций с заказом сервис сверяет роль или владельца заказа. При просмотре карточек WPF обновляет статусы через API.
 
 ## 4.1. Учётные записи
 
@@ -136,6 +136,7 @@ TravelAgencyManagementSystem.sln
 │   ├── TravelAgencyManagementSystem.Services/
 │   ├── TravelAgencyManagementSystem.Data/
 │   ├── TravelAgencyManagementSystem.Infrastructure/
+│   ├── TravelAgencyManagementSystem.Api/
 │   └── TravelAgencyManagementSystem.Wpf/
 ├── tests/
 │   ├── TravelAgencyManagementSystem.UnitTests/
@@ -154,9 +155,10 @@ TravelAgencyManagementSystem.sln
 | Services | Domain, Contracts |
 | Data | Domain, Services |
 | Infrastructure | Services |
-| Wpf | Contracts, Services, Data, Infrastructure |
+| Wpf | Domain, Contracts |
+| Api | Services, Data, Infrastructure, Contracts |
 | UnitTests | Domain, Services, Infrastructure |
-| IntegrationTests | Data, Services, Infrastructure |
+| IntegrationTests | Api, Data, Services, Infrastructure |
 
 Например, `TripService` получает отель через `IHotelRepository`. Интерфейс находится в Services, реализация — в Data. Аналогично `DistanceService` реализует контракт Services в Infrastructure.
 
@@ -245,7 +247,7 @@ decimal transportPrice = transportPricingService.CalculateAtRate(
 
 ## Создание поездки
 
-`MainViewModel` формирует `CreateTripRequest` из выбранного транспорта, отеля, услуг, даты отправления и числа ночей. Вызов `ITripService.CreateAsync` в WPF также передаёт функцию подтверждения расчёта.
+`MainViewModel` формирует `CreateTripRequest` из выбранного транспорта, отеля, услуг, даты отправления и числа ночей. WPF запрашивает расчёт через `POST /api/trips/quote` и отправляет подтверждённое предложение в `POST /api/trips`. Сервер самостоятельно определяет клиента по сессии.
 
 1. Сервис проверяет данные клиента, срок и существование рейса, наличие отеля и принадлежность услуг этому отелю.
 2. Сервис рассчитывает цену и возвращает разбивку в окно подтверждения. Отказ закрывает сценарий без записи заказа.
@@ -266,26 +268,27 @@ decimal transportPrice = transportPricingService.CalculateAtRate(
 
 ```mermaid
 sequenceDiagram
-    participant UI as MainViewModel
-    participant Trip as ITripService
-    participant Data as Репозитории
-    UI->>Trip: CreateAsync(request, confirmQuote)
-    Trip->>Data: Клиент, рейс, отель и услуги
-    Data-->>Trip: Данные для расчёта
-    Trip-->>UI: TripPriceQuote
-    alt Клиент подтвердил
-        Trip->>Data: Сохранить Draft, услуги и историю
-        Trip-->>UI: OperationResult(true, null)
-    else Клиент отказался
-        Trip-->>UI: BOOKING_NOT_CONFIRMED
-    end
+    participant UI as WPF
+    participant API as ASP.NET Core API
+    participant Trip as TripService
+    participant DB as PostgreSQL
+    UI->>API: POST /api/trips/quote
+    API->>Trip: QuoteAsync
+    Trip->>DB: Профиль, рейс, отель и услуги
+    Trip-->>API: TripPriceQuote
+    API-->>UI: Цена и разбивка
+    Note over UI: Клиент подтверждает расчёт
+    UI->>API: POST /api/trips
+    API->>Trip: CreateAsync с проверкой предложения
+    Trip->>DB: Поездка Draft, цена и история
+    API-->>UI: OperationResult
 ```
 
 # 14. Протокол взаимодействия № 4
 
 ## Аутентификация клиента
 
-WPF передаёт `LoginRequest` в `IAuthService.LoginAsync`. Сервис нормализует электронную почту, находит клиента через `IClientRepository` и проверяет пароль по хешу BCrypt. При успехе WPF получает `ClientDto` с ролью. Неверный пароль и неизвестная электронная почта дают одинаковый код `INVALID_CREDENTIALS`. Выход очищает состояние клиента.
+WPF передаёт `LoginRequest` по пути `POST /api/auth/login`. API вызывает `IAuthService.LoginAsync`. Сервис нормализует электронную почту, находит клиента через `IClientRepository` и проверяет пароль по хешу BCrypt. При успехе WPF получает `ClientDto` с ролью и сессионную cookie. Неверный пароль и неизвестная электронная почта дают одинаковый код `INVALID_CREDENTIALS`. Выход очищает состояние клиента.
 
 Авторизованный пользователь может сменить пароль по текущему паролю. При восстановлении одноразовый восьмизначный код действует 10 минут. На код допускается до пяти попыток. Для аккаунта новый код можно запросить не чаще раза в минуту. Код хранится в виде хеша, а после успешного восстановления повторно не используется.
 
@@ -306,7 +309,7 @@ LoginResult result = await authService.LoginAsync(
 - В WPF отдельно проверялись навигация, выбор категории отеля, обновление карточек заказа и доступность кнопок оплаты.
 - Для проверки реальной доставки кода нужен настроенный SMTP. Интеграционные тесты подменяют отправителя, поэтому они не подтверждают внешнюю доставку.
 
-На последней проверенной версии приложения прошли 84 модульных и 6 интеграционных тестов. Команды для повторной проверки из корня репозитория:
+На версии 2.0.0 прошли 90 модульных и 7 интеграционных тестов. Команды для повторной проверки из корня репозитория:
 
 ```powershell
 dotnet build .\TravelAgencyManagementSystem.sln
@@ -314,7 +317,7 @@ dotnet test .\TravelAgencyManagementSystem.sln
 powershell -NoProfile -ExecutionPolicy Bypass -File .\run.ps1
 ```
 
-Для запуска нужны Windows, .NET SDK 11, Docker Desktop и локальный `.env` по шаблону `.env.example`. `run.ps1` запускает PostgreSQL и приложение. WPF применяет миграции при старте. Интеграционные тесты используют временный контейнер или отдельные временные базы на PostgreSQL, если указано подключение в `TRAVEL_TEST_POSTGRES`.
+Для запуска нужны Windows, .NET SDK 11, Docker Desktop и локальный `.env` по шаблону `.env.example`. `run.ps1` запускает PostgreSQL и API через Docker Compose, затем открывает WPF. API применяет миграции при старте. Интеграционные тесты используют временный контейнер или отдельные временные базы на PostgreSQL, если указано подключение в `TRAVEL_TEST_POSTGRES`.
 
 # 16. Правила ведения репозитория
 
