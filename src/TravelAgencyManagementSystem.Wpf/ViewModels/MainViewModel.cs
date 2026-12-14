@@ -757,18 +757,13 @@ public partial class MainViewModel : ObservableObject
     private async Task RejectAdminTripAsync(Trip? trip)
     {
         if (CurrentClient is not { IsAdmin: true } actor || trip?.Status != TripStatus.Draft) return;
-        var reason = Microsoft.VisualBasic.Interaction.InputBox(
-            $"Укажите причину отклонения поездки {trip.FromCity} — {trip.ToCity} (до 500 символов).",
-            "Отклонение брони").Trim();
-        if (reason.Length == 0) return;
-        if (reason.Length > 500)
-        {
-            AdminMessage = "Сократите комментарий до 500 символов.";
-            return;
-        }
-
         try
         {
+            var reason = TripStatusReasonWindow.ReadReason(
+                "Отклонение брони", $"Укажите причину отклонения поездки {trip.FromCity} — {trip.ToCity}.");
+            if (reason is null)
+                return;
+
             var result = await _api.SetTripStatusAsync(trip.Id, TripStatus.Rejected, reason: reason);
             await LoadAdminAsync();
             AdminMessage = result.Success ? "Заказ отклонён." : "Не удалось отклонить заказ. Проверьте текущий статус.";
@@ -1114,18 +1109,13 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        var reason = Microsoft.VisualBasic.Interaction.InputBox(
-            $"Укажите причину отмены поездки {trip.FromCity} — {trip.ToCity} (до 500 символов).",
-            "Отмена заказа").Trim();
-        if (reason.Length == 0) return;
-        if (reason.Length > 500)
-        {
-            AdminMessage = "Сократите комментарий до 500 символов.";
-            return;
-        }
-
         try
         {
+            var reason = TripStatusReasonWindow.ReadReason(
+                "Отмена заказа", $"Укажите причину отмены поездки {trip.FromCity} — {trip.ToCity}.");
+            if (reason is null)
+                return;
+
             var storedTrip = await _api.GetTripAsync(trip.Id);
             if (storedTrip is null)
             {
